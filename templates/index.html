@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Real-Time Collaborative Coding & Assessment{% endblock %}
+{% block content %}
+<section class="landing">
+  <div>
+    <span class="kicker"><b>LIVE</b> Collaborative coding for training institutes</span>
+    <h1 class="display">Code together.<br><span class="grad">Assess with confidence.</span></h1>
+    <p class="lead">CodeConnect brings students and mentors into one live workspace: a shared Python editor, room chat, instant help requests and auto-graded assessments with hidden test cases.</p>
+    <ul class="hero-points">
+      <li>Live shared editor</li><li>Raise-hand help alerts</li><li>Hidden test-case grading</li><li>Progress analytics</li>
+    </ul>
+    <div class="mock" aria-hidden="true">
+      <div class="editor-bar"><span class="dots"><i></i><i></i><i></i></span><span>kavya / practice_room.py</span><span class="grow"></span><span style="color:#86efac">● 2 online</span></div>
+      <div class="mock-body">
+        <div class="mock-code">
+<div><span class="ln">1</span><span class="k">def</span> <span class="f">largest</span>(nums):</div>
+<div><span class="ln">2</span>    best = nums[<span class="n">0</span>]</div>
+<div><span class="ln">3</span>    <span class="k">for</span> n <span class="k">in</span> nums:</div>
+<div><span class="ln">4</span>        <span class="k">if</span> n &gt; best: best = n<span class="rcursor" data-name="mentor"></span></div>
+<div><span class="ln">5</span>    <span class="k">return</span> best</div>
+<div><span class="ln">6</span><span class="f">print</span>(largest([<span class="n">10</span>, <span class="n">42</span>, <span class="n">7</span>]))</div>
+        </div>
+        <div class="mock-chat">
+          <div class="bubble">✋ I'm stuck on line 4</div>
+          <div class="bubble me">Compare each n with best, I've added it for you 👍</div>
+          <div class="bubble" style="color:var(--accent-ink)">▶ Output: 42 · 18 ms</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="card login-card" aria-labelledby="signin">
+    <h2 id="signin">Sign in to your workspace</h2>
+    <p class="muted small">Students and mentors use the same sign-in.</p>
+    <form method="post" id="loginForm">
+      <label for="username">Username</label>
+      <div class="input-icon"><span>👤</span><input id="username" name="username" required autocomplete="username" placeholder="e.g. kavya" autofocus></div>
+      <label for="password">Password</label>
+      <div class="input-icon"><span>🔒</span><input id="password" type="password" name="password" required autocomplete="current-password" placeholder="Enter your password"></div>
+      <button class="block lg" style="margin-top:18px">Sign in →</button>
+    </form>
+    {% if is_dev %}
+    <div class="demo-accounts">
+      <div class="small"><b>Demo accounts</b> <span class="muted">· click to fill</span></div>
+      <div class="demo-grid">
+        <button type="button" data-u="mentor" data-p="mentor123"><span class="avatar av-mentor">m</span>Mentor</button>
+        {% for s in students %}<button type="button" data-u="{{ s }}" data-p="student123"><span class="avatar av-{{ s }}">{{ s[0] }}</span>{{ s|title }}</button>{% endfor %}
+      </div>
+      <p class="tiny muted" style="margin:10px 0 0">Students: password <code>student123</code> · Mentor: <code>mentor123</code></p>
+    </div>
+    {% endif %}
+  </section>
+</section>
+
+<section class="section">
+  <div class="section-title"><span class="badge brand">The problem</span><h2 style="margin-top:10px">Why CodeConnect?</h2>
+    <p class="muted">Training institutes lack an integrated platform for conducting coding assessments and enabling real-time collaboration between students and mentors.</p></div>
+  <div class="problem">
+    <div class="card"><h3>😕 Before</h3><ul class="muted small" style="margin:0;padding-left:18px">
+      <li>Code shared through screenshots and chat apps</li><li>Mentors can't see what a student is typing</li>
+      <li>Tests graded by hand, answers leak between students</li><li>No single view of progress</li></ul></div>
+    <div class="card"><h3>🚀 With CodeConnect</h3><ul class="muted small" style="margin:0;padding-left:18px">
+      <li>One live editor per student, mentor joins instantly</li><li>Raise-hand alerts reach the mentor in real time</li>
+      <li>Auto-grading against hidden test cases</li><li>Leaderboard and per-student analytics</li></ul></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-title"><span class="badge brand">Features</span><h2 style="margin-top:10px">Everything a coding classroom needs</h2></div>
+  <div class="grid g3">
+    <article class="feature"><div class="ico">⚡</div><h3>Live shared editor</h3><p>Syntax-highlighted Python editor that syncs between student and mentor as they type, with automatic merging of edits.</p></article>
+    <article class="feature"><div class="ico">✋</div><h3>Raise-hand help</h3><p>Students ask for help with one click. Mentors get an instant alert on any page and jump straight into the room.</p></article>
+    <article class="feature"><div class="ico">🖥️</div><h3>Shared run console</h3><p>When anyone runs the code, everyone in the room sees the same output, timing and errors.</p></article>
+    <article class="feature"><div class="ico">💬</div><h3>Private room chat</h3><p>Real-time chat with typing indicators and live presence, private to each student and the mentor.</p></article>
+    <article class="feature"><div class="ico">🧪</div><h3>Hidden test grading</h3><p>Assessments are graded automatically. Students see one sample case; the rest stay hidden, so answers can't be hard-coded.</p></article>
+    <article class="feature"><div class="ico">📈</div><h3>Performance analytics</h3><p>Leaderboard, score distribution, practice activity and every submission in one mentor report.</p></article>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-title"><span class="badge brand">How it works</span><h2 style="margin-top:10px">Three steps from practice to progress</h2></div>
+  <div class="grid g3 steps">
+    <div class="step"><h3>Mentor sets the work</h3><p>Create assessments with test cases and assign practice questions to one student or the whole class.</p></div>
+    <div class="step"><h3>Students code live</h3><p>Practice in a private live room, run code, chat and raise a hand. The mentor joins and edits alongside.</p></div>
+    <div class="step"><h3>Auto-grade and track</h3><p>Submissions are graded instantly and every result flows into the performance dashboard.</p></div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('.demo-grid button').forEach(b => b.addEventListener('click', () => {
+  document.getElementById('username').value = b.dataset.u;
+  document.getElementById('password').value = b.dataset.p;
+  document.getElementById('password').focus();
+}));
+</script>
+{% endblock %}

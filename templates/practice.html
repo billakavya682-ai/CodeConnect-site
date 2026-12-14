@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}{{ room.username|title }}'s Practice Room{% endblock %}
+{% block content %}
+{% set me = session.get('username') %}
+<div id="room" data-room="{{ room.username }}"
+     data-save-url="{{ url_for('save_room_code', username=room.username) }}"
+     data-run-url="{{ url_for('practice_run', username=room.username) }}"
+     data-chat-url="{{ url_for('send_practice_message', username=room.username) }}"
+     data-chat-api="{{ url_for('practice_chat_api', username=room.username) }}"
+     data-help-url="{{ url_for('practice_help', username=room.username) }}"
+     data-mentor="{{ '1' if is_mentor else '0' }}" hidden></div>
+
+<div class="crumb">{% if is_mentor %}<a href="{{ url_for('practice') }}">Live rooms</a>{% else %}<a href="{{ url_for('dashboard') }}">Dashboard</a>{% endif %} › Practice room</div>
+<div class="room-head">
+  <span class="avatar lg av-{{ room.username }}">{{ room.username[0] }}</span>
+  <div><h1>{{ room.username|title }}'s Practice Room</h1><div class="muted small">Private live workspace · practice is separate from graded assessments</div></div>
+  <div class="presence">
+    <span class="live-pill" id="livePill"><i class="pulse"></i> <span id="liveText">Connecting…</span></span>
+    <div class="presence-stack" id="presence"></div>
+    {% if is_mentor %}
+      <button type="button" class="success sm" id="resolveBtn" {% if not room.help_requested %}hidden{% endif %}>✓ Mark help resolved</button>
+      <a class="btn secondary sm" href="{{ url_for('practice') }}">All rooms</a>
+    {% else %}
+      <button type="button" class="warn sm" id="helpBtn" data-active="{{ '1' if room.help_requested else '0' }}">{{ '✋ Cancel help request' if room.help_requested else '✋ Raise hand for help' }}</button>
+    {% endif %}
+  </div>
+</div>
+
+<div class="help-banner {{ 'show' if room.help_requested }}" id="helpBanner"><span>✋</span>
+  <span class="grow" id="helpText">{% if is_mentor %}{{ room.username|title }} asked for help{% else %}Your mentor has been notified and will join soon{% endif %}{% if room.help_requested %} · {{ room.help_requested }}{% endif %}</span>
+</div>
+
+<div class="card note-card" id="noteCard" style="margin-bottom:16px" {% if not room.mentor_note %}hidden{% endif %}>
+  <div class="card-head" style="margin-bottom:6px"><h3>📝 Mentor feedback</h3><span class="badge green" id="noteFresh" hidden>Updated just now</span></div>
+  <p style="margin:0;white-space:pre-wrap" id="noteText">{{ room.mentor_note }}</p>
+</div>
+
+<div class="split">
+  <section class="card">
+    {% if questions %}
+    <div class="field-row" style="grid-template-columns:1fr auto;align-items:end">
+      <div><label for="questionPicker" style="margin-top:0">Assigned practice questions <span class="badge brand">{{ questions|length }}</span></label>
+        <select id="questionPicker"><option value="">Choose a question to load it…</option>
+          {% for q in questions %}<option value="{{ q.id }}" data-title="{{ q.title }}" data-description="{{ q.description }}" data-code="{{ q.starter }}" data-input="{{ q.sample_input }}" data-expected="{{ q.expected }}">{{ q.title }}{{ ' (just for you)' if q.assigned_to != 'all' }}</option>{% endfor %}
+        </select></div>
+    </div>
+    <div class="q-card" id="questionCard" hidden style="margin:12px 0">
+      <h3 id="qTitle"></h3><div id="qDesc" style="white-space:pre-wrap"></div>
+      <div class="q-meta"><span class="badge">Input: <span id="qIn"></span></span><span class="badge green">Expected: <span id="qExp"></span></span></div>
+    </div>
+    {% else %}
+    <p class="muted small" style="margin-top:0">No assigned questions yet. You can still practice any Python program.</p>
+    {% endif %}
+
+    <div class="editor-shell" style="margin-top:12px">
+      <div class="editor-bar"><span class="dots"><i></i><i></i><i></i></span><span>{{ room.username }}/practice.py</span><span class="grow"></span><span id="syncStatus">Last saved by {{ room.updated_by or '—' }}</span></div>
+      <label for="practiceCode" class="sr-only">Python code</label>
+      <textarea id="practiceCode" class="editor" spellcheck="false">{{ room.code }}</textarea>
+    </div>
+    <form method="post" action="{{ url_for('save_room_code', username=room.username) }}" id="saveForm"><input type="hidden" name="code" id="saveCode"></form>
+
+    <label for="practiceInput">Program input (stdin)</label>
+    <textarea id="practiceInput" rows="2" class="code" style="min-height:58px" placeholder="Enter input values, if your program uses input()"></textarea>
+    <div class="toolbar">
+      <button type="button" id="runBtn">▶ Run Python code</button>
+      <button type="button" class="secondary" id="saveBtn">💾 Save</button>
+      <span class="grow"></span>
+      <span class="tiny muted"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> run · <kbd>Ctrl</kbd>+<kbd>S</kbd> save</span>
+    </div>
+    <div class="card-head" style="margin:6px 0 8px"><h3>Shared console</h3><span class="muted tiny">Everyone in the room sees every run</span></div>
+    <div class="console" id="practiceOutput"><span class="meta">Output appears here.</span></div>
+  </section>
+
+  <section class="card" id="chat">
+    <div class="tabs" role="tablist">
+      <button type="button" class="active" data-tab="tabChat">💬 Chat</button>
+      <button type="button" data-tab="tabRuns">▶ Run history</button>
+      {% if is_mentor %}<button type="button" data-tab="tabNote">📝 Feedback</button>{% endif %}
+    </div>
+    <div class="tab-panel active" id="tabChat">
+      <div class="chat">
+        <div class="chatlog" id="chatlog">
+          {% for m in messages %}
+          <div class="msg {{ 'mine' if m.username == me }} {{ m.role }}"><span class="avatar av-{{ m.username }}">{{ m.username[0] }}</span><div class="body"><div class="meta">{{ m.username|title }} · {{ m.sent }}</div>{{ m.message }}</div></div>
+          {% else %}
+          <div class="empty" id="chatEmpty"><span class="big">💬</span>No messages yet. Start the conversation.</div>
+          {% endfor %}
+        </div>
+        <div class="typing" id="typing"></div>
+        <form method="post" action="{{ url_for('send_practice_message', username=room.username) }}" class="chat-form" id="chatForm">
+          <label for="chatInput" class="sr-only">Message</label>
+          <input id="chatInput" name="message" maxlength="1000" required autocomplete="off" placeholder="Message {{ 'the mentor' if not is_mentor else room.username|title }}…">
+          <button>Send</button>
+        </form>
+        <p class="tiny muted" style="margin:6px 0 0">🔒 Only {{ room.username|title }} and the mentor can see this chat.</p>
+      </div>
+    </div>
+    <div class="tab-panel" id="tabRuns">
+      <div id="runList">
+      {% for r in runs %}
+        <div class="run-item"><span class="muted tiny">{{ r.ran }}{% if r.ran_by %} · by {{ r.ran_by }}{% endif %}</span>
+          <pre>{{ ('Error: ' ~ r.error) if r.error else (r.output or 'No output') }}</pre></div>
+      {% else %}
+        <p class="muted small" id="runsEmpty">No runs saved yet.</p>
+      {% endfor %}
+      </div>
+    </div>
+    {% if is_mentor %}
+    <div class="tab-panel" id="tabNote">
+      <form method="post" action="{{ url_for('save_mentor_note', username=room.username) }}">
+        <label for="mentorNote" style="margin-top:0">Feedback for {{ room.username|title }}</label>
+        <textarea id="mentorNote" name="mentor_note" maxlength="2000" rows="8" placeholder="Write feedback or guidance for this student...">{{ room.mentor_note }}</textarea>
+        <button class="block" style="margin-top:10px">Save mentor feedback</button>
+        <p class="hint">The student sees this instantly at the top of their room and dashboard.</p>
+      </form>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block vendor %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/codemirror/codemirror.min.css') }}">
+<script src="{{ url_for('static', filename='vendor/codemirror/codemirror.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/codemirror/python.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/codemirror/matchbrackets.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/codemirror/closebrackets.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/codemirror/active-line.min.js') }}"></script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/room.js') }}"></script>{% endblock %}

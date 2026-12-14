@@ -1,0 +1,25 @@
+services:
+  codeconnect:
+    build: .
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env
+    environment:
+      CODECONNECT_DB: /data/codeconnect.db
+      COOKIE_SECURE: "1"
+    volumes:
+      - codeconnect_data:/data
+    restart: unless-stopped
+    init: true
+    mem_limit: 768m
+    cpus: 1.5
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+volumes:
+  codeconnect_data:

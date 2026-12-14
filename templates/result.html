@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Submission Result{% endblock %}
+{% block content %}
+{% set is_mentor = session.get('role') == 'mentor' %}
+{% set color = 'var(--accent)' if r.score == 100 else ('var(--warn)' if r.score >= 50 else 'var(--danger)') %}
+<div class="page-head">
+  <div><div class="crumb"><a href="{{ url_for('mentor') if is_mentor else url_for('dashboard') }}">Dashboard</a> › Result</div><h1>Submission result</h1></div>
+  <div class="actions">
+    {% if not is_mentor and r.aid %}<a class="btn secondary" href="{{ url_for('editor', aid=r.aid) }}">↻ Try again</a>{% endif %}
+    {% if is_mentor %}<a class="btn secondary" href="{{ url_for('practice_room', username=r.username) }}">Open {{ r.username|title }}'s room</a>{% endif %}
+    <a class="btn" href="{{ url_for('mentor') if is_mentor else url_for('dashboard') }}">Back to Dashboard</a>
+  </div>
+</div>
+
+<div class="card" style="display:flex;gap:26px;align-items:center;flex-wrap:wrap">
+  <div class="score-ring" style="--p:{{ r.score }};--c:{{ color }}"><div><div><strong>{{ r.score }}</strong><br><span>/ 100</span></div></div></div>
+  <div style="flex:1;min-width:220px">
+    <h2 style="margin-bottom:4px">{{ r.title or 'Deleted assessment' }}</h2>
+    <p class="muted" style="margin-bottom:10px">{{ r.passed }} / {{ r.total }} test cases passed · {{ r.score }}/100 · submitted {{ r.submitted }}</p>
+    <div class="actions"><span class="cell-user"><span class="avatar av-{{ r.username }}">{{ r.username[0] }}</span>{{ r.username }}</span>
+      {% if r.score == 100 %}<span class="badge green">🎉 All tests passed</span>{% elif r.score >= 50 %}<span class="badge amber">Almost there</span>{% else %}<span class="badge red">Needs work</span>{% endif %}</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Test details</h2>{% if not is_mentor %}<span class="muted small">Hidden test inputs stay private, so they can't be hard-coded.</span>{% endif %}</div>
+  <div class="stack">
+  {% for d in details %}
+    <div class="test {{ 'pass' if d['pass'] else 'fail' }}">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
+        <b>Test {{ d.n }} {% if d.n == 1 %}<span class="badge brand">sample</span>{% else %}<span class="badge">hidden</span>{% endif %}</b>
+        <span class="badge {{ 'green' if d['pass'] else 'red' }}">{{ '✓ PASS' if d['pass'] else '✗ FAIL' }}</span>
+      </div>
+      {% if is_mentor or d.n == 1 %}
+      <div class="io">
+        <div><label>Input</label><pre>{{ d.input if d.input is defined and d.input else '—' }}</pre></div>
+        <div><label>Expected</label><pre>{{ d.expected }}</pre></div>
+        <div><label>Your output</label><pre>{{ d.actual or '(no output)' }}</pre></div>
+      </div>
+      {% elif not d['pass'] and d.actual and ('Error' in d.actual or 'Time limit' in d.actual) %}
+      <div class="io" style="grid-template-columns:1fr"><div><label>Error</label><pre>{{ d.actual }}</pre></div></div>
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="empty">No test cases were configured for this assessment.</div>
+  {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Submitted code</h2></div>
+  <pre>{{ r.code }}</pre>
+</div>
+{% endblock %}

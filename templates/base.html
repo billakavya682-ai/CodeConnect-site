@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="description" content="CodeConnect — real-time collaborative coding and assessment platform for training institutes.">
+  <title>{% block title %}CodeConnect{% endblock %} · CodeConnect</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%234f46e5'/><text x='32' y='42' font-size='28' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold'>&lt;/&gt;</text></svg>">
+  <script>try{var t=localStorage.getItem('cc-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  {% block head %}{% endblock %}
+</head>
+{% set ep = request.endpoint or '' %}
+<body data-user="{{ session.get('username', '') }}" data-role="{{ session.get('role', '') }}">
+<header class="nav">
+  <div class="nav-inner">
+    <a class="logo" href="{{ url_for('index') }}"><span class="logo-mark">&lt;/&gt;</span><span>CodeConnect<small>Collaborative Coding &amp; Assessment</small></span></a>
+    {% if session.get('username') %}
+    <nav class="nav-links" aria-label="Main">
+      {% if session.get('role') == 'mentor' %}
+        <a href="{{ url_for('mentor') }}" class="{{ 'active' if ep in ('mentor','assessment_form') }}">📊 Dashboard</a>
+        <a href="{{ url_for('practice') }}" class="{{ 'active' if ep in ('practice','practice_room') }}">🧑‍💻 Live Rooms</a>
+        <a href="{{ url_for('practice_manage') }}" class="{{ 'active' if ep == 'practice_manage' }}">📝 Practice Questions</a>
+        <a href="{{ url_for('performance') }}" class="{{ 'active' if ep == 'performance' }}">📈 Performance</a>
+      {% else %}
+        <a href="{{ url_for('dashboard') }}" class="{{ 'active' if ep in ('dashboard','editor','result') }}">🏠 Dashboard</a>
+        <a href="{{ url_for('practice') }}" class="{{ 'active' if ep in ('practice','practice_room') }}">🧑‍💻 My Practice Room</a>
+      {% endif %}
+    </nav>
+    {% endif %}
+    <div class="nav-right">
+      {% if session.get('role') == 'mentor' %}
+      <a class="icon-btn" href="{{ url_for('practice') }}" title="Help requests" aria-label="Help requests">✋<span class="dot-badge {{ 'show' if help_count }}" id="helpBell">{{ help_count }}</span></a>
+      {% endif %}
+      <button class="icon-btn" id="themeToggle" type="button" title="Toggle dark mode" aria-label="Toggle dark mode">☾</button>
+      {% if session.get('username') %}
+      <div class="user-chip">
+        <span class="avatar av-{{ session.get('username') }}">{{ session.get('username')[0] }}</span>
+        <div class="who">{{ session.get('username')|title }}<span>{{ session.get('role') }}</span></div>
+      </div>
+      <form class="inline" method="post" action="{{ url_for('logout') }}"><button class="secondary sm" type="submit">Sign out</button></form>
+      <button class="icon-btn menu-toggle" id="menuToggle" type="button" aria-label="Open menu">☰</button>
+      {% endif %}
+    </div>
+  </div>
+</header>
+<main>
+  {% with items = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in items %}<div class="flash {{ cat if cat in ('success','error') else 'success' }}" role="status"><span>{{ '✓' if cat != 'error' else '⚠' }}</span><span>{{ msg }}</span><button class="x" type="button" aria-label="Dismiss">×</button></div>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<footer><div class="inner"><span>© CodeConnect · Capstone Project 09 — Real-Time Collaborative Coding &amp; Assessment Platform</span><span>Flask · Socket.IO · SQLite · Python</span></div></footer>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+{% if session.get('username') %}<script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>{% endif %}
+{% block vendor %}{% endblock %}
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if a else 'Create' }} Assessment{% endblock %}
+{% block content %}
+{% set v = form or a %}
+<div class="page-head">
+  <div><div class="crumb"><a href="{{ url_for('mentor') }}">Dashboard</a> › {{ 'Edit assessment' if a else 'New assessment' }}</div>
+  <h1>{{ 'Edit assessment' if a else 'Create assessment' }}</h1><p class="muted">Students see the first test case as a sample. All other cases stay hidden and are used for grading.</p></div>
+</div>
+<form method="post" class="split">
+  <div class="card">
+    <label for="title">Assessment title</label>
+    <input id="title" name="title" required value="{{ v.title if v else '' }}" placeholder="e.g. Find the Largest Number">
+    <label for="description">Problem statement</label>
+    <textarea id="description" name="description" required rows="5" placeholder="Describe the task, input format and output format...">{{ v.description if v else '' }}</textarea>
+    <label>Starter Python code</label>
+    <div class="editor-shell short">
+      <div class="editor-bar"><span class="dots"><i></i><i></i><i></i></span><span>starter.py</span></div>
+      <textarea name="starter" id="starter" class="editor">{{ v.starter if v else 'numbers = list(map(int, input().split()))\n# Write your solution below\n' }}</textarea>
+    </div>
+  </div>
+  <div class="card">
+    <div class="field-row">
+      <div><label for="sample_input">Sample input</label><input id="sample_input" name="sample_input" value="{{ v.sample_input if v else '10 25 7 42 18' }}"></div>
+      <div><label for="expected">Expected output</label><input id="expected" name="expected" value="{{ v.expected if v else '42' }}"></div>
+    </div>
+    <label for="cases">Test cases <span class="muted">(one per line: input | expected output)</span></label>
+    <textarea id="cases" name="cases" required rows="7" class="code" style="min-height:160px">{{ v.cases if v else '10 25 7 42 18 | 42\n5 12 8 3 | 12\n1 9 4 6 | 9' }}</textarea>
+    <div class="hint" id="caseHint">Checking…</div>
+    <label for="status">Status</label>
+    <select id="status" name="status">
+      <option value="Published" {% if not v or v.status == 'Published' %}selected{% endif %}>Published (visible to students)</option>
+      <option value="Draft" {% if v and v.status == 'Draft' %}selected{% endif %}>Draft (hidden)</option>
+    </select>
+    <div class="actions" style="margin-top:20px">
+      <button type="submit">💾 Save assessment</button>
+      <a class="btn secondary" href="{{ url_for('mentor') }}">Cancel</a>
+    </div>
+  </div>
+</form>
+{% endblock %}
+{% block vendor %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/codemirror/codemirror.min.css') }}">
+<script src="{{ url_for('static', filename='vendor/codemirror/codemirror.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/codemirror/python.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/codemirror/matchbrackets.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/codemirror/closebrackets.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/codemirror/active-line.min.js') }}"></script>
+{% endblock %}
+{% block scripts %}
+<script>
+const ed = CC.editor(document.getElementById('starter'));
+if (ed.cm) document.querySelector('form').addEventListener('submit', () => ed.cm.save());
+const cases = document.getElementById('cases'), hint = document.getElementById('caseHint');
+function checkCases() {
+  const lines = cases.value.split('\n').filter(l => l.trim());
+  const bad = lines.filter(l => !l.includes('|')).length;
+  hint.style.color = bad || !lines.length ? 'var(--danger)' : 'var(--accent-ink)';
+  hint.textContent = !lines.length ? 'Add at least one test case.' : bad ? bad + ' line(s) are missing the "|" separator.'
+    : '✓ ' + lines.length + ' test case(s): 1 sample shown to students, ' + (lines.length - 1) + ' hidden.';
+}
+cases.addEventListener('input', checkCases); checkCases();
+</script>
+{% endblock %}

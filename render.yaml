@@ -1,0 +1,30 @@
+# One-click deploy on Render: New + > Blueprint > select this repository.
+services:
+  - type: web
+    name: codeconnect
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --worker-class gthread --workers 1 --threads 64 --timeout 60 --bind 0.0.0.0:$PORT app:app
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: APP_ENV
+        value: production
+      - key: CODECONNECT_SECRET
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: TRUST_PROXY
+        value: "1"
+      # Demo deployment settings (classroom showcase). Change the passwords and
+      # set SHOW_DEMO_ACCOUNTS=0 for real students.
+      - key: CODECONNECT_DEMO_PASSWORD
+        value: student123
+      - key: CODECONNECT_MENTOR_PASSWORD
+        value: mentor123
+      - key: SHOW_DEMO_ACCOUNTS
+        value: "1"
+      - key: ENABLE_CODE_RUNNER
+        value: "1"
