@@ -33,9 +33,8 @@ if os.environ.get('TRUST_PROXY') == '1':
     from werkzeug.middleware.proxy_fix import ProxyFix
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 csrf = CSRFProtect(app)
-# FIX: the old cors_allowed_origins=[] disabled Socket.IO origin checking entirely.
-# Leaving it unset keeps the safe default: only same-origin pages may connect.
-# Threading mode works with the local dev server and with gunicorn's gthread worker.
+# Default CORS policy: only same-origin pages may open a Socket.IO connection.
+# Threading mode works with the development server and gunicorn's gthread worker.
 socketio = SocketIO(app, async_mode=os.environ.get('SOCKETIO_ASYNC_MODE', 'threading'))
 DB = os.environ.get('CODECONNECT_DB', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'codeconnect.db'))
 _DEMO_PASSWORD = os.environ.get('CODECONNECT_DEMO_PASSWORD', 'student123')
@@ -71,10 +70,9 @@ def wants_json():
 
 @app.errorhandler(CSRFError)
 def handle_csrf_error(e):
-    # FIX: an expired form token used to show a bare "400 Bad Request" page.
     if wants_json():
         return jsonify(ok=False, error='Your session expired. Refresh the page and try again.'), 400
-    flash('Your session expired or the form was out of date. Please try again.', 'error')
+    flash('The form expired. Please try again.', 'error')
     return redirect(request.referrer or url_for('index'))
 
 
@@ -178,7 +176,6 @@ def need(role=None):
         @wraps(fn)
         def wrap(*a, **k):
             if not session.get('username'):
-                # FIX: API calls now get a JSON 401 instead of an HTML login page.
                 if wants_json():
                     return jsonify(ok=False, error='Please sign in again.'), 401
                 flash('Please sign in to continue.', 'error')
@@ -228,8 +225,7 @@ def run(code, inp):
     """Run Python code for the local classroom runner (NOT a security sandbox)."""
     if APP_ENV == 'production' and not RUNNER_ENABLED:
         return False, '', 'Code execution is disabled on this server. Set ENABLE_CODE_RUNNER=1 for a demo deployment.'
-    # FIX: code used to run inside the app folder, where it could open codeconnect.db.
-    # It now runs in an empty temporary folder with a minimal environment.
+    # Run in an empty temporary directory with a minimal environment.
     env = {'PYTHONIOENCODING': 'utf-8', 'PYTHONDONTWRITEBYTECODE': '1'}
     for key in ('SYSTEMROOT', 'PATH', 'TEMP', 'TMP'):
         if os.environ.get(key):
@@ -280,7 +276,6 @@ def index():
             session['username'] = u
             session['role'] = USERS[u]['role']
             log('logged in')
-            flash(f'Welcome back, {u.title()}!', 'success')
             return redirect(url_for('mentor') if session['role'] == 'mentor' else url_for('dashboard'))
         failures += 1
         _LOGIN_FAILURES[ip] = (0, stamp + _LOGIN_LOCK_SECONDS) if failures >= _LOGIN_MAX_FAILURES else (failures, 0)
@@ -410,8 +405,7 @@ def editor(aid):
         tc = cases(a['cases'])
     except ValueError:
         tc = []
-    # FIX: students used to see every test case (and could hard-code answers).
-    # Only the first case is shown as a sample; the rest stay hidden until grading.
+    # Only the first test case is shown to students; the rest are used for grading only.
     return render_template('editor.html', a=a, sample_case=tc[0] if tc else None,
                            hidden_count=max(len(tc) - 1, 0), best=best)
 
@@ -563,7 +557,7 @@ def save_mentor_note(username):
     with conn() as c:
         c.execute('UPDATE practice_rooms SET mentor_note=? WHERE username=?', (note, username))
     socketio.emit('note_update', {'note': note}, to='practice:' + username)
-    flash('Mentor feedback saved and shared live with ' + username.title() + '.', 'success')
+    flash('Feedback saved.', 'success')
     return redirect(url_for('practice_room', username=username))
 
 

@@ -1,28 +1,30 @@
 {% extends "base.html" %}
-{% block title %}Live Practice Rooms{% endblock %}
+{% from "_macros.html" import icon %}
+{% block title %}Practice rooms{% endblock %}
 {% block content %}
-<div class="page-head">
-  <div><div class="crumb"><a href="{{ url_for('mentor') }}">Dashboard</a> › Live rooms</div><h1>Individual Student Practice Rooms</h1>
-  <p class="muted">Each student has a private live room. Join any room to edit code together, chat and leave feedback. Help requests show up here in real time.</p></div>
-  <div class="actions"><span class="live-pill on"><i class="pulse"></i> <span id="onlineCount">{{ online|length }}</span> online</span><a class="btn" href="{{ url_for('practice_manage') }}">+ Assign practice question</a></div>
+<div class="page-header">
+  <div><h1>Practice rooms</h1><p>Each student has a private room. Join a room to edit code with the student, chat and leave feedback.</p></div>
+  <div class="actions">
+    <span class="connection"><span class="status-dot on"></span><span id="onlineCount">{{ online|length }}</span>&nbsp;online</span>
+    <a class="btn" href="{{ url_for('practice_manage') }}">{{ icon('plus', 'i-sm') }}Assign question</a>
+  </div>
 </div>
-<div class="grid g3">
+<div class="grid cols-3">
   {% for r in rooms %}
-  <div class="card room-card {{ 'needs-help' if r.help_requested }}" data-room-card="{{ r.username }}">
-    <div class="top">
-      <span class="avatar lg av-{{ r.username }} {{ 'online' if r.username in online }}" data-online-user="{{ r.username }}">{{ r.username[0] }}</span>
-      <div style="flex:1"><h3>{{ r.username|title }}</h3>
-        <span class="badge {{ 'green' if r.username in online }}" data-online-label="{{ r.username }}">{% if r.username in online %}<i class="pulse"></i> In room{% else %}Offline{% endif %}</span>
-        <span class="badge amber help-badge" {% if not r.help_requested %}hidden{% endif %}>✋ Needs help</span>
-      </div>
+  <div class="panel room-card {{ 'needs-help' if r.help_requested }}" data-room-card="{{ r.username }}">
+    <div class="room-card-head">
+      <span class="avatar av-{{ r.username }} {{ 'online' if r.username in online }}" data-online-user="{{ r.username }}">{{ r.username[0] }}</span>
+      <span class="name">{{ r.username }}</span>
+      <span class="label-tag warning help-badge" {% if not r.help_requested %}hidden{% endif %}>{{ icon('bell', 'i-sm') }}Help requested</span>
+      <span class="connection" data-online-label="{{ r.username }}"><span class="status-dot {{ 'on' if r.username in online }}"></span>{{ 'Online' if r.username in online else 'Offline' }}</span>
     </div>
-    <pre class="code-peek">{{ r.code[:400] if r.code else '# No code yet' }}</pre>
-    <div class="meta">
-      <div><b>{{ r.message_count }}</b>chat messages</div>
-      <div><b>{{ r.run_count }}</b>practice runs</div>
+    <pre class="code-preview">{{ r.code[:400] if r.code else '# No code yet' }}</pre>
+    <div class="room-card-stats">
+      <span><b>{{ r.message_count }}</b> messages</span>
+      <span><b>{{ r.run_count }}</b> runs</span>
+      <span style="margin-left:auto">Edited {{ r.updated.split(' ')[0] if r.updated_by else '—' }}</span>
     </div>
-    <div class="muted tiny">Last edit: {{ r.updated_by or 'not saved yet' }} · {{ r.updated or '—' }}</div>
-    <a class="btn block" href="{{ url_for('practice_room', username=r.username) }}">Join {{ r.username|title }}'s room →</a>
+    <div class="panel-footer"><a class="btn btn-block" href="{{ url_for('practice_room', username=r.username) }}">Join {{ r.username|title }}'s room</a></div>
   </div>
   {% endfor %}
 </div>

@@ -42,7 +42,7 @@ class CodeConnectTests(unittest.TestCase):
     # ---------------------------------------------------------------- auth & pages
     def test_landing_and_bad_login(self):
         client = codeconnect.app.test_client()
-        self.assertIn(b'Sign in to your workspace', client.get('/').data)
+        self.assertIn(b'Sign in', client.get('/').data)
         bad = client.post('/', data={'username': 'kavya', 'password': 'wrong'})
         self.assertEqual(bad.status_code, 401)
         self.assertIn(b'Invalid username or password', bad.data)
@@ -199,7 +199,7 @@ class CodeConnectTests(unittest.TestCase):
         names = [e['name'] for e in mentor_sock.get_received()]
         self.assertIn('help_update', names)
         self.assertIn('mentor_event', names)
-        self.assertIn(b'waiting for help', mentor_client.get('/mentor').data)
+        self.assertIn(b'open help request', mentor_client.get('/mentor').data)
         self.assertEqual(mentor_client.post('/practice/vinay/help', json={'action': 'raise'}).status_code, 400)
         self.assertFalse(mentor_client.post('/practice/vinay/help', json={'action': 'resolve'}).get_json()['active'])
         student_client.post('/practice/vinay/run', json={'code': 'print(5)'})
@@ -220,7 +220,7 @@ class CodeConnectTests(unittest.TestCase):
             'code': 'nums=list(map(int,input().split()))\nprint(max(nums))'
         }, follow_redirects=True)
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b'100/100', response.data)
+        self.assertIn(b'100<span>/100', response.data)
         self.assertIn(b'Solved', student.get('/dashboard').data)
         self.assertIn(b'kavya', mentor.get('/performance').data)
 
@@ -236,7 +236,7 @@ class CodeConnectTests(unittest.TestCase):
         self.assertIn(b'2 hidden', page)
         self.assertNotIn(b'152399025', page)
         res = student.post(f'/assessment/{aid}/submit', data={'code': 'print(9)'}, follow_redirects=True)
-        self.assertIn(b'33/100', res.data)
+        self.assertIn(b'33<span>/100', res.data)
         self.assertNotIn(b'152399025', res.data)  # hidden expected output stays private
         with codeconnect.conn() as db:
             rid = db.execute('SELECT MAX(id) FROM submissions').fetchone()[0]

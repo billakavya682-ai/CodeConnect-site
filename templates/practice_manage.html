@@ -1,47 +1,47 @@
 {% extends "base.html" %}
-{% block title %}Practice Questions{% endblock %}
+{% from "_macros.html" import icon, avatar %}
+{% block title %}Practice questions{% endblock %}
 {% block content %}
-<div class="page-head">
-  <div><div class="crumb"><a href="{{ url_for('mentor') }}">Dashboard</a> › Practice questions</div><h1>Practice Question Management</h1>
-  <p class="muted">Assign guided exercises to one student or the whole class. Students get a live notification when a question arrives.</p></div>
+<div class="page-header">
+  <div><h1>Practice questions</h1><p>Assign guided exercises to one student or the whole class. Students are notified when a question is assigned.</p></div>
 </div>
-<div class="split">
-  <div class="card flush">
-    <div class="card-head"><h2>Assigned questions</h2><span class="badge">{{ questions|length }}</span></div>
+<div class="layout-wide">
+  <div class="panel">
+    <div class="panel-header"><h2>Assigned questions</h2><span class="muted small">{{ questions|length }} total</span></div>
     {% if questions %}
     <div class="table-wrap"><table>
       <thead><tr><th>Question</th><th>Assigned to</th><th>Created</th><th></th></tr></thead>
       <tbody>
       {% for q in questions %}
         <tr>
-          <td><b>{{ q.title }}</b><div class="muted small">{{ q.description|truncate(120) }}</div></td>
-          <td>{% if q.assigned_to == 'all' %}<span class="badge brand">All students</span>{% else %}<span class="cell-user"><span class="avatar av-{{ q.assigned_to }}" style="width:24px;height:24px;font-size:10px">{{ q.assigned_to[0] }}</span>{{ q.assigned_to }}</span>{% endif %}</td>
+          <td><div class="cell-title">{{ q.title }}</div><div class="cell-sub">{{ q.description|truncate(120) }}</div></td>
+          <td>{% if q.assigned_to == 'all' %}<span class="label-tag primary">All students</span>{% else %}<span class="user-cell">{{ avatar(q.assigned_to, 'sm') }}{{ q.assigned_to }}</span>{% endif %}</td>
           <td class="muted small">{{ q.created }}</td>
-          <td style="text-align:right"><form method="post" action="{{ url_for('delete_practice_question', qid=q.id) }}" onsubmit="return confirm('Delete this practice question?')"><button class="sm danger">Delete</button></form></td>
+          <td class="actions-cell"><form method="post" action="{{ url_for('delete_practice_question', qid=q.id) }}" onsubmit="return confirm('Delete this practice question?')"><button class="btn btn-sm btn-danger" title="Delete">{{ icon('trash', 'i-sm') }}</button></form></td>
         </tr>
       {% endfor %}
       </tbody>
     </table></div>
     {% else %}
-    <div class="empty"><span class="big">📝</span>No practice questions assigned yet.</div>
+    <div class="empty-state">{{ icon('file') }}<strong>No questions assigned</strong>Use the form to assign the first question.</div>
     {% endif %}
   </div>
-  <div class="card">
-    <h2>Assign a new question</h2>
-    <form method="post">
-      <label for="qtitle">Question title</label>
-      <input id="qtitle" name="title" required placeholder="e.g. Check whether a number is prime">
-      <label for="qdesc">Problem description</label>
-      <textarea id="qdesc" name="description" required rows="4" placeholder="Explain what the student should build..."></textarea>
+  <div class="panel">
+    <div class="panel-header"><h2>New question</h2></div>
+    <form method="post" class="panel-body" style="padding-top:0">
+      <label for="qtitle">Title</label>
+      <input id="qtitle" name="title" required placeholder="Check whether a number is prime">
+      <label for="qdesc">Description</label>
+      <textarea id="qdesc" name="description" required rows="4"></textarea>
       <label for="assigned_to">Assign to</label>
       <select id="assigned_to" name="assigned_to"><option value="all">All students</option>{% for st in students %}<option value="{{ st }}">{{ st|title }}</option>{% endfor %}</select>
-      <label for="qstarter">Starter Python code (optional)</label>
-      <textarea id="qstarter" class="code" name="starter" rows="5" style="min-height:110px" placeholder="# Write your solution here"></textarea>
-      <div class="field-row">
-        <div><label for="qin">Sample input</label><input id="qin" name="sample_input"></div>
-        <div><label for="qexp">Expected output</label><input id="qexp" name="expected"></div>
+      <label for="qstarter">Starter code <span class="label-hint">(optional)</span></label>
+      <textarea id="qstarter" class="input-mono" name="starter" rows="4"></textarea>
+      <div class="form-row">
+        <div><label for="qin">Sample input</label><input id="qin" class="input-mono" name="sample_input"></div>
+        <div><label for="qexp">Expected output</label><input id="qexp" class="input-mono" name="expected"></div>
       </div>
-      <button class="block" style="margin-top:16px">📌 Save and assign</button>
+      <div class="form-actions"><button class="btn btn-primary">Assign question</button></div>
     </form>
   </div>
 </div>

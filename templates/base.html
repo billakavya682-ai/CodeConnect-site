@@ -1,57 +1,62 @@
-<!doctype html>
+{% from "_macros.html" import icon, avatar %}<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <meta name="description" content="CodeConnect — real-time collaborative coding and assessment platform for training institutes.">
+  <meta name="description" content="CodeConnect is a real-time collaborative coding and assessment platform for training institutes.">
   <title>{% block title %}CodeConnect{% endblock %} · CodeConnect</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%234f46e5'/><text x='32' y='42' font-size='28' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold'>&lt;/&gt;</text></svg>">
-  <script>try{var t=localStorage.getItem('cc-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <script>try { var t = localStorage.getItem('cc-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
-  {% block head %}{% endblock %}
 </head>
 {% set ep = request.endpoint or '' %}
 <body data-user="{{ session.get('username', '') }}" data-role="{{ session.get('role', '') }}">
-<header class="nav">
-  <div class="nav-inner">
-    <a class="logo" href="{{ url_for('index') }}"><span class="logo-mark">&lt;/&gt;</span><span>CodeConnect<small>Collaborative Coding &amp; Assessment</small></span></a>
+{% include "_icons.html" %}
+<header class="app-header">
+  <div class="app-header-inner">
+    <a class="brand" href="{{ url_for('index') }}"><span class="brand-mark">{{ icon('code') }}</span>CodeConnect</a>
     {% if session.get('username') %}
-    <nav class="nav-links" aria-label="Main">
+    <nav class="nav" id="nav" aria-label="Main navigation">
       {% if session.get('role') == 'mentor' %}
-        <a href="{{ url_for('mentor') }}" class="{{ 'active' if ep in ('mentor','assessment_form') }}">📊 Dashboard</a>
-        <a href="{{ url_for('practice') }}" class="{{ 'active' if ep in ('practice','practice_room') }}">🧑‍💻 Live Rooms</a>
-        <a href="{{ url_for('practice_manage') }}" class="{{ 'active' if ep == 'practice_manage' }}">📝 Practice Questions</a>
-        <a href="{{ url_for('performance') }}" class="{{ 'active' if ep == 'performance' }}">📈 Performance</a>
+        <a href="{{ url_for('mentor') }}" class="{{ 'active' if ep in ('mentor', 'assessment_form') }}">{{ icon('grid') }}Overview</a>
+        <a href="{{ url_for('practice') }}" class="{{ 'active' if ep in ('practice', 'practice_room') }}">{{ icon('monitor') }}Practice rooms</a>
+        <a href="{{ url_for('practice_manage') }}" class="{{ 'active' if ep == 'practice_manage' }}">{{ icon('file') }}Questions</a>
+        <a href="{{ url_for('performance') }}" class="{{ 'active' if ep in ('performance', 'result') }}">{{ icon('chart') }}Performance</a>
       {% else %}
-        <a href="{{ url_for('dashboard') }}" class="{{ 'active' if ep in ('dashboard','editor','result') }}">🏠 Dashboard</a>
-        <a href="{{ url_for('practice') }}" class="{{ 'active' if ep in ('practice','practice_room') }}">🧑‍💻 My Practice Room</a>
+        <a href="{{ url_for('dashboard') }}" class="{{ 'active' if ep in ('dashboard', 'editor', 'result') }}">{{ icon('grid') }}Dashboard</a>
+        <a href="{{ url_for('practice') }}" class="{{ 'active' if ep in ('practice', 'practice_room') }}">{{ icon('monitor') }}Practice room</a>
       {% endif %}
     </nav>
     {% endif %}
-    <div class="nav-right">
+    <div class="header-actions">
       {% if session.get('role') == 'mentor' %}
-      <a class="icon-btn" href="{{ url_for('practice') }}" title="Help requests" aria-label="Help requests">✋<span class="dot-badge {{ 'show' if help_count }}" id="helpBell">{{ help_count }}</span></a>
+      <a class="icon-button" href="{{ url_for('practice') }}" title="Help requests" aria-label="Help requests">{{ icon('bell') }}<span class="counter {{ 'show' if help_count }}" id="helpCounter">{{ help_count }}</span></a>
       {% endif %}
-      <button class="icon-btn" id="themeToggle" type="button" title="Toggle dark mode" aria-label="Toggle dark mode">☾</button>
+      <button class="icon-button" id="themeToggle" type="button" title="Switch theme" aria-label="Switch theme"><svg class="i" aria-hidden="true"><use id="themeIcon" href="#i-moon"></use></svg></button>
       {% if session.get('username') %}
-      <div class="user-chip">
-        <span class="avatar av-{{ session.get('username') }}">{{ session.get('username')[0] }}</span>
-        <div class="who">{{ session.get('username')|title }}<span>{{ session.get('role') }}</span></div>
+      <div class="account">
+        {{ avatar(session.get('username')) }}
+        <div class="account-name">{{ session.get('username') }}<span class="account-role">{{ session.get('role')|capitalize }}</span></div>
+        <form class="inline" method="post" action="{{ url_for('logout') }}"><button class="icon-button" type="submit" title="Sign out" aria-label="Sign out">{{ icon('logout') }}</button></form>
       </div>
-      <form class="inline" method="post" action="{{ url_for('logout') }}"><button class="secondary sm" type="submit">Sign out</button></form>
-      <button class="icon-btn menu-toggle" id="menuToggle" type="button" aria-label="Open menu">☰</button>
+      <button class="icon-button menu-button" id="menuToggle" type="button" aria-label="Open navigation">{{ icon('menu') }}</button>
       {% endif %}
     </div>
   </div>
 </header>
 <main>
   {% with items = get_flashed_messages(with_categories=true) %}
-    {% for cat, msg in items %}<div class="flash {{ cat if cat in ('success','error') else 'success' }}" role="status"><span>{{ '✓' if cat != 'error' else '⚠' }}</span><span>{{ msg }}</span><button class="x" type="button" aria-label="Dismiss">×</button></div>{% endfor %}
+    {% for cat, msg in items %}
+    <div class="alert {{ 'alert-error' if cat == 'error' else 'alert-success' }}" role="status">
+      {{ icon('alert' if cat == 'error' else 'check-circle') }}<span class="grow">{{ msg }}</span>
+      <button class="alert-close" type="button" aria-label="Dismiss">{{ icon('x', 'i-sm') }}</button>
+    </div>
+    {% endfor %}
   {% endwith %}
   {% block content %}{% endblock %}
 </main>
-<footer><div class="inner"><span>© CodeConnect · Capstone Project 09 — Real-Time Collaborative Coding &amp; Assessment Platform</span><span>Flask · Socket.IO · SQLite · Python</span></div></footer>
+<footer class="app-footer"><div class="app-footer-inner"><span>CodeConnect · Real-Time Collaborative Coding &amp; Assessment Platform</span><span><a href="{{ url_for('healthz') }}" class="muted">System status</a></span></div></footer>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 {% if session.get('username') %}<script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>{% endif %}
 {% block vendor %}{% endblock %}

@@ -2,9 +2,9 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <div class="error-page">
-  <div class="code-big grad">{{ code }}</div>
-  <h1>{{ title }}</h1>
+  <div class="error-code">{{ code }}</div>
+  <h1 style="margin-bottom:8px">{{ title }}</h1>
   <p class="muted">{{ message }}</p>
-  <a class="btn" href="{{ url_for('index') }}">← Back to my workspace</a>
+  <a class="btn btn-primary" href="{{ url_for('index') }}">Go to dashboard</a>
 </div>
 {% endblock %}

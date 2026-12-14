@@ -1,85 +1,89 @@
 {% extends "base.html" %}
-{% block title %}Student Performance{% endblock %}
+{% from "_macros.html" import icon, avatar, score_tag, meter_class %}
+{% block title %}Performance{% endblock %}
 {% block content %}
-<div class="page-head">
-  <div><div class="crumb"><a href="{{ url_for('mentor') }}">Dashboard</a> › Performance</div><h1>Student performance</h1><p class="muted">Assessment scores, practice activity and every submission in one place.</p></div>
-  <div class="actions"><a class="btn secondary" href="{{ url_for('performance') }}">↻ Refresh</a></div>
+<div class="page-header">
+  <div><h1>Performance</h1><p>Assessment scores and practice activity for every student.</p></div>
+  <div class="actions"><a class="btn" href="{{ url_for('performance') }}">{{ icon('refresh', 'i-sm') }}Refresh</a></div>
 </div>
 
-<div class="split">
-  <div class="card flush">
-    <div class="card-head"><h2>🏆 Leaderboard</h2><span class="muted small">Ranked by average score</span></div>
+<div class="layout-wide">
+  <div class="panel">
+    <div class="panel-header"><h2>Student ranking</h2><span class="muted small">Ordered by average score</span></div>
     {% if rows %}
     <div class="table-wrap"><table>
-      <thead><tr><th>#</th><th>Student</th><th>Attempts</th><th>Best</th><th>Average</th><th>Perfect</th><th>Practice runs</th><th>Chats</th></tr></thead>
+      <thead><tr><th>#</th><th>Student</th><th class="num">Attempts</th><th class="num">Best</th><th class="num">Average</th><th class="num">Full marks</th><th class="num">Runs</th><th class="num">Messages</th></tr></thead>
       <tbody>
       {% for x in rows %}
         <tr>
-          <td><span class="rank r{{ loop.index }}">{{ loop.index }}</span></td>
-          <td><a class="cell-user" href="{{ url_for('practice_room', username=x.username) }}" style="color:inherit"><span class="avatar av-{{ x.username }}">{{ x.username[0] }}</span>{{ x.username }}</a></td>
-          <td>{{ x.attempts }}</td>
-          <td><span class="badge {{ 'green' if x.best == 100 else 'amber' }}">{{ x.best }}/100</span></td>
-          <td><b>{{ x.average|int }}/100</b></td>
-          <td>{{ x.perfect }}</td>
-          <td>{{ practice.get(x.username, 0) }}</td>
-          <td>{{ chats.get(x.username, 0) }}</td>
+          <td><span class="rank">{{ loop.index }}</span></td>
+          <td><a class="user-cell" href="{{ url_for('practice_room', username=x.username) }}">{{ avatar(x.username, 'sm') }}{{ x.username }}</a></td>
+          <td class="num">{{ x.attempts }}</td>
+          <td class="num">{{ x.best }}</td>
+          <td class="num"><b>{{ x.average|int }}</b></td>
+          <td class="num">{{ x.perfect }}</td>
+          <td class="num">{{ practice.get(x.username, 0) }}</td>
+          <td class="num">{{ chats.get(x.username, 0) }}</td>
         </tr>
       {% endfor %}
       </tbody>
     </table></div>
     {% else %}
-    <div class="empty"><span class="big">📊</span>No student submissions yet. Complete an assessment as a student to populate this report.</div>
+    <div class="empty-state">{{ icon('chart') }}<strong>No data yet</strong>The report fills in after students submit assessments.</div>
     {% endif %}
   </div>
   <div class="stack">
-    <div class="card">
-      <div class="card-head"><h2>Average score</h2></div>
+    <div class="panel">
+      <div class="panel-header"><h2>Average score</h2></div>
+      <div class="panel-body">
       {% if rows %}
-      <div class="bar-chart">
+        <div class="bar-chart">
         {% for x in rows %}{% set avg = x.average|int %}
-        <div class="bar-row"><span>{{ x.username }}</span><div class="progress {{ 'g' if avg >= 80 else ('a' if avg >= 50 else 'r') }}"><i style="width:{{ avg }}%"></i></div><span>{{ avg }}%</span></div>
+          <div class="bar-row"><span>{{ x.username }}</span><div class="meter {{ meter_class(avg) }}"><span style="width:{{ avg }}%"></span></div><span class="num">{{ avg }}%</span></div>
         {% endfor %}
+        </div>
+      {% else %}<p class="muted small" style="margin:0">No scores yet.</p>{% endif %}
       </div>
-      {% else %}<p class="muted small">Scores appear after the first submission.</p>{% endif %}
     </div>
     {% if inactive %}
-    <div class="card">
-      <h3>⚠ No submissions yet</h3>
-      <p class="muted small">These students haven't attempted any assessment.</p>
-      <div class="actions">{% for s in inactive %}<a class="badge amber" href="{{ url_for('practice_room', username=s) }}" style="text-transform:capitalize">{{ s }}</a>{% endfor %}</div>
+    <div class="panel">
+      <div class="panel-header"><h2>No submissions yet</h2></div>
+      <ul class="list">
+        {% for s in inactive %}<li><span class="user-cell">{{ avatar(s, 'sm') }}{{ s }}</span><a class="small" style="margin-left:auto" href="{{ url_for('practice_room', username=s) }}">Open room</a></li>{% endfor %}
+      </ul>
     </div>
     {% endif %}
   </div>
 </div>
 
-<div class="card flush" style="margin-top:16px">
-  <div class="card-head"><h2>All submissions</h2><input id="filter" placeholder="🔎 Filter by student or assessment…" style="max-width:300px;margin:0"></div>
+<div class="panel section">
+  <div class="panel-header"><h2>All submissions</h2><input id="filter" type="search" placeholder="Filter by student or assessment" style="max-width:280px"></div>
   {% if subs %}
   <div class="table-wrap"><table id="subsTable">
-    <thead><tr><th>Student</th><th>Assessment</th><th>Score</th><th>Tests</th><th>Submitted</th><th></th></tr></thead>
+    <thead><tr><th>Student</th><th>Assessment</th><th>Score</th><th class="num">Tests passed</th><th>Submitted</th><th></th></tr></thead>
     <tbody>
     {% for s in subs %}
       <tr>
-        <td><div class="cell-user"><span class="avatar av-{{ s.username }}">{{ s.username[0] }}</span>{{ s.username }}</div></td>
+        <td><span class="user-cell">{{ avatar(s.username, 'sm') }}{{ s.username }}</span></td>
         <td>{{ s.title or 'Deleted assessment' }}</td>
-        <td><span class="badge {{ 'green' if s.score == 100 else ('amber' if s.score >= 50 else 'red') }}">{{ s.score }}/100</span></td>
-        <td>{{ s.passed }}/{{ s.total }}</td>
+        <td>{{ score_tag(s.score) }}</td>
+        <td class="num">{{ s.passed }} / {{ s.total }}</td>
         <td class="muted small">{{ s.submitted }}</td>
-        <td style="text-align:right"><a class="btn sm secondary" href="{{ url_for('result', rid=s.id) }}">View result</a></td>
+        <td class="actions-cell"><a class="btn btn-sm" href="{{ url_for('result', rid=s.id) }}">View</a></td>
       </tr>
     {% endfor %}
     </tbody>
   </table></div>
   {% else %}
-  <div class="empty">No submissions yet.</div>
+  <div class="empty-state">{{ icon('inbox') }}<strong>No submissions yet</strong></div>
   {% endif %}
 </div>
 {% endblock %}
 {% block scripts %}
 <script>
-document.getElementById('filter')?.addEventListener('input', e => {
-  const q = e.target.value.toLowerCase();
-  document.querySelectorAll('#subsTable tbody tr').forEach(tr => { tr.hidden = q && !tr.textContent.toLowerCase().includes(q); });
+document.getElementById('filter').addEventListener('input', function (e) {
+  var q = e.target.value.toLowerCase();
+  document.querySelectorAll('#subsTable tbody tr').forEach(function (tr) { tr.hidden = q && tr.textContent.toLowerCase().indexOf(q) < 0; });
 });
 </script>
 {% endblock %}

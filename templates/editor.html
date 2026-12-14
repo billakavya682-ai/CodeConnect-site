@@ -1,107 +1,103 @@
 {% extends "base.html" %}
+{% from "_macros.html" import icon %}
 {% block title %}{{ a.title }}{% endblock %}
 {% block content %}
-<div class="page-head">
-  <div><div class="crumb"><a href="{{ url_for('dashboard') }}">Dashboard</a> › Assessment</div>
-  <h1>{{ a.title }}</h1>
-  <div class="actions"><span class="badge brand">🧪 {{ hidden_count + (1 if sample_case else 0) }} test cases</span><span class="badge">🙈 {{ hidden_count }} hidden</span>{% if best is not none %}<span class="badge {{ 'green' if best == 100 else 'amber' }}">Your best: {{ best }}%</span>{% endif %}<span class="badge" title="Time on this attempt">⏱ <span id="timer">00:00</span></span></div></div>
+{% set total = hidden_count + (1 if sample_case else 0) %}
+<div class="page-header">
+  <div>
+    <div class="breadcrumb"><a href="{{ url_for('dashboard') }}">Dashboard</a><span>/</span><span>Assessment</span></div>
+    <h1>{{ a.title }}</h1>
+  </div>
+  <div class="actions">
+    <span class="label-tag">{{ total }} test case{{ 's' if total != 1 }}</span>
+    {% if best is not none %}<span class="label-tag {{ 'success' if best == 100 else 'warning' }}">Best score {{ best }}%</span>{% endif %}
+    <span class="label-tag" title="Time spent on this attempt">{{ icon('clock', 'i-sm') }}<span id="timer">00:00</span></span>
+  </div>
 </div>
-<div class="split">
-  <div class="stack">
-    <div class="card">
-      <div class="editor-shell">
-        <div class="editor-bar"><span class="dots"><i></i><i></i><i></i></span><span>solution.py</span><span class="grow"></span><span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> run</span></div>
-        <textarea id="code" class="editor" spellcheck="false" autocomplete="off">{{ a.starter }}</textarea>
+<div class="layout-main">
+  <div class="panel">
+    <div class="panel-body">
+      <div class="editor">
+        <div class="editor-toolbar"><span class="editor-file">{{ icon('file', 'i-sm') }}solution.py</span><span class="spacer"></span><span>Python 3</span></div>
+        <textarea id="code" spellcheck="false" autocomplete="off">{{ a.starter }}</textarea>
       </div>
-      <label for="input">Program input (stdin)</label>
-      <textarea id="input" rows="2" class="code" style="min-height:60px">{{ a.sample_input }}</textarea>
+      <label for="input">Standard input</label>
+      <textarea id="input" rows="2" class="code-input" style="min-height:56px">{{ a.sample_input }}</textarea>
       <div class="toolbar">
-        <button type="button" class="secondary" id="runBtn">▶ Run code</button>
-        <button type="button" class="secondary" id="checkBtn">🧪 Check sample test</button>
-        <span class="grow"></span>
-        <button type="button" class="success" id="submitBtn">🚀 Submit for grading</button>
+        <button type="button" class="btn" id="runBtn">{{ icon('play', 'i-sm') }}<span>Run</span></button>
+        <button type="button" class="btn" id="checkBtn">{{ icon('check', 'i-sm') }}<span>Check sample</span></button>
+        <span class="tiny muted"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to run</span>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-success" id="submitBtn"><span>Submit for grading</span></button>
       </div>
-      <label>Output</label>
-      <div class="console" id="output"><span class="meta">Run your code to see the output here.</span></div>
+      <div class="label" style="margin-top:0">Output</div>
+      <div class="console" id="output"><span class="meta">Run your code to see output.</span></div>
       <form id="sf" method="post" action="{{ url_for('submit', aid=a.id) }}" hidden><textarea name="code" id="submitted"></textarea></form>
     </div>
   </div>
   <div class="stack">
-    <div class="card">
-      <h2>Problem</h2>
-      <p style="white-space:pre-wrap">{{ a.description }}</p>
-      <h3>Sample test</h3>
-      {% if sample_case %}
-      <label>Input</label><pre id="sampleIn">{{ sample_case[0] or '(no input)' }}</pre>
-      <label>Expected output</label><pre id="expectedOut">{{ sample_case[1] }}</pre>
-      {% else %}
-      <label>Input</label><pre id="sampleIn">{{ a.sample_input or '(no input)' }}</pre>
-      <label>Expected output</label><pre id="expectedOut">{{ a.expected }}</pre>
-      {% endif %}
-      <div class="q-card small">🙈 <b>{{ hidden_count }} hidden test case{{ 's' if hidden_count != 1 }}</b> will also be used for grading. Write a general solution, not one that only prints the sample answer.</div>
-    </div>
-    <div class="card small muted">
-      <h3>Shortcuts</h3>
-      <div><kbd>Ctrl</kbd>+<kbd>Enter</kbd> run · <kbd>Ctrl</kbd>+<kbd>/</kbd> comment · <kbd>Tab</kbd> indent</div>
+    <div class="panel">
+      <div class="panel-header"><h2>Problem</h2></div>
+      <div class="panel-body">
+        <p style="white-space:pre-wrap">{{ a.description }}</p>
+        <div class="label">Sample input</div>
+        <pre class="block" id="sampleIn">{{ (sample_case[0] if sample_case else a.sample_input) or '' }}</pre>
+        <div class="label">Sample output</div>
+        <pre class="block" id="expectedOut">{{ sample_case[1] if sample_case else a.expected }}</pre>
+      </div>
+      <div class="panel-footer small muted" style="display:flex;gap:8px">{{ icon('eye-off', 'i-sm') }}<span>{{ hidden_count }} hidden test case{{ 's' if hidden_count != 1 }} will also be used for grading.</span></div>
     </div>
   </div>
 </div>
 {% endblock %}
-{% block vendor %}
-<link rel="stylesheet" href="{{ url_for('static', filename='vendor/codemirror/codemirror.min.css') }}">
-<script src="{{ url_for('static', filename='vendor/codemirror/codemirror.min.js') }}"></script>
-<script src="{{ url_for('static', filename='vendor/codemirror/python.min.js') }}"></script>
-<script src="{{ url_for('static', filename='vendor/codemirror/matchbrackets.min.js') }}"></script>
-<script src="{{ url_for('static', filename='vendor/codemirror/closebrackets.min.js') }}"></script>
-<script src="{{ url_for('static', filename='vendor/codemirror/active-line.min.js') }}"></script>
-{% endblock %}
+{% block vendor %}{% include "_codemirror.html" %}{% endblock %}
 {% block scripts %}
 <script>
 (function () {
-  const runUrl = {{ url_for('run_api')|tojson }};
-  const draftKey = 'cc-draft-{{ session.get("username") }}-{{ a.id }}';
-  const out = document.getElementById('output');
-  const ed = CC.editor(document.getElementById('code'), { keys: { 'Ctrl-Enter': () => runCode(false), 'Cmd-Enter': () => runCode(false) } });
-  try { const d = localStorage.getItem(draftKey); if (d && d.trim()) ed.set(d); } catch (e) {}
-  ed.onChange(() => { try { localStorage.setItem(draftKey, ed.get()); } catch (e) {} });
+  var runUrl = {{ url_for('run_api')|tojson }};
+  var draftKey = 'cc-draft-{{ session.get("username") }}-{{ a.id }}';
+  var out = document.getElementById('output');
+  var ed = CC.editor(document.getElementById('code'), { keys: { 'Ctrl-Enter': function () { run(false); }, 'Cmd-Enter': function () { run(false); } } });
+  try { var d = localStorage.getItem(draftKey); if (d && d.trim()) ed.set(d); } catch (e) {}
+  ed.onChange(function () { try { localStorage.setItem(draftKey, ed.get()); } catch (e) {} });
 
-  const start = Date.now();
-  setInterval(() => { const s = Math.floor((Date.now() - start) / 1000); document.getElementById('timer').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }, 1000);
+  var start = Date.now();
+  setInterval(function () {
+    var s = Math.floor((Date.now() - start) / 1000);
+    document.getElementById('timer').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }, 1000);
 
-  async function runCode(check) {
-    const btn = document.getElementById(check ? 'checkBtn' : 'runBtn');
-    const label = btn.textContent;
-    btn.disabled = true; btn.textContent = 'Running…';
+  function norm(s) { return (s || '').trim().split('\n').map(function (l) { return l.replace(/\s+$/, ''); }).join('\n'); }
+
+  async function run(check) {
+    var btn = document.getElementById(check ? 'checkBtn' : 'runBtn');
+    if (btn.disabled) return;
+    btn.disabled = true;
     out.innerHTML = '<span class="meta">Running…</span>';
+    if (check) document.getElementById('input').value = document.getElementById('sampleIn').textContent;
     try {
-      const d = await CC.postJSON(runUrl, { code: ed.get(), input: document.getElementById('input').value });
-      CC.renderOutput(out, d);
+      var res = await CC.postJSON(runUrl, { code: ed.get(), input: document.getElementById('input').value });
+      CC.renderOutput(out, res);
       if (check) {
-        const exp = document.getElementById('expectedOut').textContent.trim();
-        const norm = s => (s || '').trim().split('\n').map(l => l.replace(/\s+$/, '')).join('\n');
-        const pass = d.ok && norm(d.output) === norm(exp);
-        const r = document.createElement('div');
-        r.className = pass ? 'ok' : 'err';
-        r.textContent = pass ? '\n✓ Sample test passed. Submit to run the hidden tests.' : '\n✗ Sample test failed. Expected: ' + exp;
-        out.appendChild(r);
+        var exp = document.getElementById('expectedOut').textContent;
+        var pass = res.ok && norm(res.output) === norm(exp);
+        var line = document.createElement('div');
+        line.className = pass ? 'ok' : 'err';
+        line.textContent = pass ? '\nSample test passed. Submit to run the hidden tests.' : '\nSample test failed. Expected output:\n' + exp.trim();
+        out.appendChild(line);
       }
-    } catch (e) { out.textContent = 'Run failed: ' + e.message; }
-    finally { btn.disabled = false; btn.textContent = label; }
+    } catch (e) { out.textContent = 'Request failed: ' + e.message; }
+    finally { btn.disabled = false; }
   }
-  document.getElementById('runBtn').addEventListener('click', () => runCode(false));
-  document.getElementById('checkBtn').addEventListener('click', () => {
-    const sample = document.getElementById('sampleIn').textContent;
-    document.getElementById('input').value = sample === '(no input)' ? '' : sample;
-    runCode(true);
-  });
-  document.getElementById('submitBtn').addEventListener('click', () => {
-    const code = ed.get();
-    if (!code.trim()) { out.textContent = 'Write some code first.'; return; }
-    if (!confirm('Submit this code for grading against all test cases?')) return;
+  document.getElementById('runBtn').addEventListener('click', function () { run(false); });
+  document.getElementById('checkBtn').addEventListener('click', function () { run(true); });
+  document.getElementById('submitBtn').addEventListener('click', function () {
+    var code = ed.get();
+    if (!code.trim()) { out.textContent = 'Write some code before submitting.'; return; }
+    if (!confirm('Submit this solution for grading against all test cases?')) return;
     document.getElementById('submitted').value = code;
     try { localStorage.removeItem(draftKey); } catch (e) {}
-    document.getElementById('submitBtn').disabled = true;
-    document.getElementById('submitBtn').textContent = 'Grading…';
+    var b = document.getElementById('submitBtn'); b.disabled = true; b.textContent = 'Grading…';
     document.getElementById('sf').submit();
   });
 })();

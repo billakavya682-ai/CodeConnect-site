@@ -1,0 +1,15 @@
+{% macro icon(name, cls='') -%}
+<svg class="i {{ cls }}" aria-hidden="true"><use href="#i-{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro avatar(username, cls='') -%}
+<span class="avatar av-{{ username }} {{ cls }}">{{ username[0] }}</span>
+{%- endmacro %}
+
+{% macro score_tag(score) -%}
+<span class="label-tag {{ 'success' if score == 100 else ('warning' if score >= 50 else 'danger') }}">{{ score }}/100</span>
+{%- endmacro %}
+
+{% macro meter_class(value) -%}
+{{ 'success' if value >= 80 else ('warning' if value >= 50 else 'danger') }}
+{%- endmacro %}
