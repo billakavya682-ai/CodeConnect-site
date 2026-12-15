@@ -6,25 +6,25 @@ provides live practice rooms (shared editor, chat, presence, help requests,
 shared run output), mentor-led assessments with hidden test cases, and
 performance analytics in one Flask + Socket.IO application.
 """
-from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort
+from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort, g
 from flask_socketio import SocketIO, join_room, leave_room, emit
 from flask_wtf.csrf import CSRFProtect, CSRFError, generate_csrf
 from werkzeug.security import generate_password_hash, check_password_hash
-import sqlite3, subprocess, sys, os, json, secrets, tempfile, threading, time
-from datetime import datetime
+import re, sqlite3, subprocess, sys, os, json, secrets, string, tempfile, threading, time
+from datetime import datetime, timedelta
 from functools import wraps
 
 app = Flask(__name__)
 APP_ENV = os.environ.get('APP_ENV', 'development').lower()
 if APP_ENV == 'production' and not os.environ.get('CODECONNECT_SECRET'):
     raise RuntimeError('Set CODECONNECT_SECRET in the production environment before starting CodeConnect.')
-if APP_ENV == 'production' and (not os.environ.get('CODECONNECT_DEMO_PASSWORD') or not os.environ.get('CODECONNECT_MENTOR_PASSWORD') or 'replace-' in os.environ.get('CODECONNECT_DEMO_PASSWORD', '') or 'replace-' in os.environ.get('CODECONNECT_MENTOR_PASSWORD', '')):
-    raise RuntimeError('Set unique CODECONNECT_DEMO_PASSWORD and CODECONNECT_MENTOR_PASSWORD values before production startup.')
+if APP_ENV == 'production' and (not os.environ.get('CODECONNECT_MENTOR_PASSWORD') or 'replace-' in os.environ.get('CODECONNECT_MENTOR_PASSWORD', '')):
+    raise RuntimeError('Set a unique CODECONNECT_MENTOR_PASSWORD (initial mentor account) before production startup.')
 app.config.update(
     SECRET_KEY=os.environ.get('CODECONNECT_SECRET') or secrets.token_urlsafe(48),
     SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax',
     SESSION_COOKIE_SECURE=os.environ.get('COOKIE_SECURE', '0') == '1',
-    PERMANENT_SESSION_LIFETIME=3600, MAX_CONTENT_LENGTH=2 * 1024 * 1024,
+    PERMANENT_SESSION_LIFETIME=timedelta(days=14), MAX_CONTENT_LENGTH=2 * 1024 * 1024,
     SESSION_REFRESH_EACH_REQUEST=True,
     WTF_CSRF_TIME_LIMIT=3600,
 )
@@ -37,10 +37,15 @@ csrf = CSRFProtect(app)
 # Threading mode works with the development server and gunicorn's gthread worker.
 socketio = SocketIO(app, async_mode=os.environ.get('SOCKETIO_ASYNC_MODE', 'threading'))
 DB = os.environ.get('CODECONNECT_DB', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'codeconnect.db'))
-_DEMO_PASSWORD = os.environ.get('CODECONNECT_DEMO_PASSWORD', 'student123')
-STUDENTS = ('kavya', 'priyanka', 'maleha', 'saniya', 'vinay')
-USERS = {u: {'password': generate_password_hash(_DEMO_PASSWORD), 'role': 'student'} for u in STUDENTS}
-USERS['mentor'] = {'password': generate_password_hash(os.environ.get('CODECONNECT_MENTOR_PASSWORD', 'mentor123')), 'role': 'mentor'}
+# Initial accounts created on first start (an empty users table).
+INITIAL_MENTOR = ('mentor', 'Course Mentor', os.environ.get('CODECONNECT_MENTOR_PASSWORD', 'mentor123'))
+SEED_STUDENTS = (('kavya', 'Kavya Reddy'), ('priyanka', 'Priyanka Sharma'), ('maleha', 'Maleha Khan'),
+                 ('saniya', 'Saniya Patel'), ('vinay', 'Vinay Kumar'))
+SEED_DEMO_STUDENTS = os.environ.get('SEED_DEMO_STUDENTS', '0' if APP_ENV == 'production' else '1') == '1'
+STUDENT_PASSWORD = os.environ.get('CODECONNECT_DEMO_PASSWORD', 'student123')
+USERNAME_RE = re.compile(r'^[a-z0-9][a-z0-9_.]{2,19}$')
+EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+MIN_PASSWORD = 8
 _LOGIN_FAILURES = {}
 _LOGIN_LOCK_SECONDS = 60
 _LOGIN_MAX_FAILURES = 8
@@ -111,8 +116,28 @@ def inject_helpers():
                 help_count = c.execute("SELECT COUNT(*) FROM practice_rooms WHERE help_requested<>''").fetchone()[0]
         except sqlite3.Error:
             help_count = 0
-    return {'csrf_token': generate_csrf, 'students': STUDENTS, 'help_count': help_count,
-            'is_dev': APP_ENV != 'production' or os.environ.get('SHOW_DEMO_ACCOUNTS') == '1'}
+    return {'csrf_token': generate_csrf, 'students': students() if session.get('username') else [],
+            'help_count': help_count, 'current_user': current_user()}
+
+
+@app.template_filter('display_name')
+def display_name(username):
+    user = user_map().get(username)
+    return user['full_name'] if user and user['full_name'] else (username or '').title()
+
+
+@app.template_filter('avatar_class')
+def avatar_class(username):
+    user = user_map().get(username)
+    if user and user['role'] == 'mentor':
+        return 'av-mentor'
+    return 'av-%d' % (sum(map(ord, username or '')) % 6)
+
+
+@app.template_filter('initials')
+def initials(username):
+    parts = display_name(username).split()
+    return ((parts[0][0] + (parts[-1][0] if len(parts) > 1 else '')) if parts else '?').upper()
 
 
 def now():
@@ -147,6 +172,10 @@ def init():
         CREATE TABLE IF NOT EXISTS practice_rooms(username TEXT PRIMARY KEY, code TEXT NOT NULL DEFAULT '', updated_by TEXT DEFAULT '', updated TEXT DEFAULT '', mentor_note TEXT DEFAULT '');
         CREATE TABLE IF NOT EXISTS practice_questions(id INTEGER PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL, starter TEXT DEFAULT '', sample_input TEXT DEFAULT '', expected TEXT DEFAULT '', assigned_to TEXT NOT NULL DEFAULT 'all', created_by TEXT, created TEXT);
         CREATE TABLE IF NOT EXISTS practice_runs(id INTEGER PRIMARY KEY, username TEXT, code TEXT, input TEXT, output TEXT, error TEXT, ran TEXT);
+        CREATE TABLE IF NOT EXISTS users(username TEXT PRIMARY KEY, full_name TEXT NOT NULL, email TEXT UNIQUE,
+            password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('student','mentor')),
+            active INTEGER NOT NULL DEFAULT 1, created TEXT, last_login TEXT DEFAULT '');
+        CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         INSERT OR IGNORE INTO shared VALUES(1,'','','');
         ''')
         # Lightweight migrations for databases created by earlier versions.
@@ -156,13 +185,79 @@ def init():
         run_cols = {r['name'] for r in c.execute('PRAGMA table_info(practice_runs)')}
         if 'ran_by' not in run_cols:
             c.execute("ALTER TABLE practice_runs ADD COLUMN ran_by TEXT DEFAULT ''")
-        for student in STUDENTS:
-            c.execute('INSERT OR IGNORE INTO practice_rooms(username,code,updated_by,updated,mentor_note) VALUES(?,?,?,?,?)', (student, '', '', now(), ''))
+        if c.execute('SELECT COUNT(*) FROM users').fetchone()[0] == 0:
+            username, name, password = INITIAL_MENTOR
+            c.execute('INSERT INTO users(username,full_name,email,password_hash,role,created) VALUES(?,?,?,?,?,?)',
+                      (username, name, None, generate_password_hash(password), 'mentor', now()))
+            if SEED_DEMO_STUDENTS:
+                for username, name in SEED_STUDENTS:
+                    c.execute('INSERT INTO users(username,full_name,email,password_hash,role,created) VALUES(?,?,?,?,?,?)',
+                              (username, name, None, generate_password_hash(STUDENT_PASSWORD), 'student', now()))
+        c.execute('INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)', ('join_code', new_join_code()))
+        for row in c.execute("SELECT username FROM users WHERE role='student'").fetchall():
+            c.execute('INSERT OR IGNORE INTO practice_rooms(username,code,updated_by,updated,mentor_note) VALUES(?,?,?,?,?)', (row['username'], '', '', now(), ''))
         if c.execute('SELECT COUNT(*) FROM assessments').fetchone()[0] == 0:
             c.execute('INSERT INTO assessments(title,description,starter,sample_input,expected,cases,status,created) VALUES(?,?,?,?,?,?,?,?)',
                       ('Find the Largest Number', 'Write a Python program to print the largest number from the input list.',
                        'numbers = list(map(int, input().split()))\nprint(max(numbers))', '10 25 7 42 18', '42',
                        '10 25 7 42 18 | 42\n5 12 8 3 | 12\n1 9 4 6 | 9', 'Published', now()))
+
+
+def new_join_code():
+    alphabet = string.ascii_uppercase + string.digits
+    return ''.join(secrets.choice(alphabet) for _ in range(8))
+
+
+def new_temp_password():
+    alphabet = string.ascii_letters + string.digits
+    return ''.join(secrets.choice(alphabet) for _ in range(10))
+
+
+def setting(key):
+    with conn() as c:
+        row = c.execute('SELECT value FROM settings WHERE key=?', (key,)).fetchone()
+    return row['value'] if row else ''
+
+
+def user_map():
+    """All users keyed by username, cached for the current request."""
+    if 'user_map' not in g:
+        with conn() as c:
+            g.user_map = {r['username']: r for r in c.execute('SELECT * FROM users')}
+    return g.user_map
+
+
+def current_user():
+    return user_map().get(session.get('username')) if session.get('username') else None
+
+
+def students(include_inactive=False):
+    return sorted(u for u, r in user_map().items()
+                  if r['role'] == 'student' and (include_inactive or r['active']))
+
+
+def is_student(username):
+    user = user_map().get(username)
+    return bool(user and user['role'] == 'student')
+
+
+def validate_password(password, confirm):
+    if len(password) < MIN_PASSWORD:
+        return f'Password must be at least {MIN_PASSWORD} characters.'
+    if not (re.search(r'[A-Za-z]', password) and re.search(r'\d', password)):
+        return 'Password must contain both letters and numbers.'
+    if password != confirm:
+        return 'Passwords do not match.'
+    return None
+
+
+def start_session(user, remember):
+    session.clear()
+    session.permanent = bool(remember)
+    session['username'] = user['username']
+    session['role'] = user['role']
+    with conn() as c:
+        c.execute('UPDATE users SET last_login=? WHERE username=?', (now(), user['username']))
 
 
 def log(action):
@@ -175,6 +270,11 @@ def need(role=None):
     def deco(fn):
         @wraps(fn)
         def wrap(*a, **k):
+            user = current_user()
+            if session.get('username') and (not user or not user['active']):
+                session.clear()
+                flash('Your account is not active. Contact your mentor.', 'error')
+                return redirect(url_for('index'))
             if not session.get('username'):
                 if wants_json():
                     return jsonify(ok=False, error='Please sign in again.'), 401
@@ -191,7 +291,7 @@ def need(role=None):
 
 
 def can_access_room(username):
-    return username in STUDENTS and session.get('username') and (
+    return is_student(username) and session.get('username') and (
         session.get('role') == 'mentor' or session.get('username') == username)
 
 
@@ -260,6 +360,7 @@ def index():
     if request.method == 'POST':
         u = request.form.get('username', '').strip().lower()
         p = request.form.get('password', '')
+        remember = request.form.get('remember') == 'on'
         ip = request.remote_addr or 'unknown'
         stamp = time.time()
         if len(_LOGIN_FAILURES) > 5000:  # keep the in-memory throttle table bounded
@@ -269,17 +370,19 @@ def index():
         if locked_until > stamp:
             flash('Too many failed attempts. Please wait one minute and try again.', 'error')
             return render_template('index.html'), 429
-        if u in USERS and check_password_hash(USERS[u]['password'], p):
+        with conn() as c:
+            user = c.execute('SELECT * FROM users WHERE username=? OR lower(email)=?', (u, u)).fetchone()
+        if user and check_password_hash(user['password_hash'], p):
+            if not user['active']:
+                flash('This account has been deactivated. Contact your mentor.', 'error')
+                return render_template('index.html'), 403
             _LOGIN_FAILURES.pop(ip, None)
-            session.clear()
-            session.permanent = True
-            session['username'] = u
-            session['role'] = USERS[u]['role']
-            log('logged in')
+            start_session(user, remember)
+            log('signed in')
             return redirect(url_for('mentor') if session['role'] == 'mentor' else url_for('dashboard'))
         failures += 1
         _LOGIN_FAILURES[ip] = (0, stamp + _LOGIN_LOCK_SECONDS) if failures >= _LOGIN_MAX_FAILURES else (failures, 0)
-        flash('Invalid username or password.', 'error')
+        flash('Incorrect username or password.', 'error')
         status = 401
     if session.get('role') == 'mentor':
         return redirect(url_for('mentor'))
@@ -291,7 +394,7 @@ def index():
 @app.route('/logout', methods=['POST'])
 @need()
 def logout():
-    log('logged out')
+    log('signed out')
     session.clear()
     flash('You have been signed out.', 'success')
     return redirect(url_for('index'))
@@ -484,8 +587,162 @@ def performance():
         practice = {r['username']: r['n'] for r in c.execute('SELECT username, COUNT(*) n FROM practice_runs GROUP BY username')}
         chats = {r['room']: r['n'] for r in c.execute('SELECT room, COUNT(*) n FROM messages GROUP BY room')}
     seen = {r['username'] for r in rows}
-    inactive = [s for s in STUDENTS if s not in seen]
+    inactive = [s for s in students() if s not in seen]
     return render_template('performance.html', rows=rows, subs=subs, practice=practice, chats=chats, inactive=inactive)
+
+
+# ---------------------------------------------------------------- Accounts
+@app.route('/signup', methods=['GET', 'POST'])
+def signup():
+    if session.get('username'):
+        return redirect(url_for('index'))
+    form = request.form if request.method == 'POST' else {}
+    if request.method == 'POST':
+        full_name = form.get('full_name', '').strip()[:80]
+        username = form.get('username', '').strip().lower()
+        email = form.get('email', '').strip().lower()
+        password, confirm = form.get('password', ''), form.get('confirm', '')
+        code = form.get('join_code', '').strip().upper()
+        error = None
+        if not full_name:
+            error = 'Enter your full name.'
+        elif not USERNAME_RE.match(username):
+            error = 'Username must be 3–20 characters: lowercase letters, numbers, dots or underscores.'
+        elif not EMAIL_RE.match(email):
+            error = 'Enter a valid email address.'
+        elif not secrets.compare_digest(code, setting('join_code')):
+            error = 'The join code is not valid. Ask your mentor for the current code.'
+        else:
+            error = validate_password(password, confirm)
+        if not error:
+            with conn() as c:
+                if c.execute('SELECT 1 FROM users WHERE username=? OR lower(email)=?', (username, email)).fetchone():
+                    error = 'An account with this username or email already exists.'
+                else:
+                    c.execute('INSERT INTO users(username,full_name,email,password_hash,role,created) VALUES(?,?,?,?,?,?)',
+                              (username, full_name, email, generate_password_hash(password), 'student', now()))
+                    c.execute('INSERT OR IGNORE INTO practice_rooms(username,code,updated_by,updated,mentor_note) VALUES(?,?,?,?,?)',
+                              (username, '', '', now(), ''))
+                    user = c.execute('SELECT * FROM users WHERE username=?', (username,)).fetchone()
+            if not error:
+                g.pop('user_map', None)
+                start_session(user, False)
+                log('created an account')
+                socketio.emit('mentor_event', {'kind': 'signup', 'username': username,
+                                               'text': f'{full_name} joined as a student'}, to='mentors')
+                flash('Your account has been created.', 'success')
+                return redirect(url_for('dashboard'))
+        flash(error, 'error')
+    return render_template('signup.html', form=form)
+
+
+@app.route('/forgot-password')
+def forgot_password():
+    return render_template('forgot_password.html')
+
+
+@app.route('/account', methods=['GET', 'POST'])
+@need()
+def account():
+    user = current_user()
+    if request.method == 'POST':
+        action = request.form.get('action')
+        if action == 'profile':
+            full_name = request.form.get('full_name', '').strip()[:80]
+            email = request.form.get('email', '').strip().lower()
+            if not full_name:
+                flash('Enter your full name.', 'error')
+            elif email and not EMAIL_RE.match(email):
+                flash('Enter a valid email address.', 'error')
+            else:
+                with conn() as c:
+                    taken = email and c.execute('SELECT 1 FROM users WHERE lower(email)=? AND username<>?', (email, user['username'])).fetchone()
+                    if taken:
+                        flash('That email address is already in use.', 'error')
+                    else:
+                        c.execute('UPDATE users SET full_name=?, email=? WHERE username=?', (full_name, email or None, user['username']))
+                        flash('Profile updated.', 'success')
+        elif action == 'password':
+            if not check_password_hash(user['password_hash'], request.form.get('current', '')):
+                flash('Your current password is incorrect.', 'error')
+            else:
+                error = validate_password(request.form.get('password', ''), request.form.get('confirm', ''))
+                if error:
+                    flash(error, 'error')
+                else:
+                    with conn() as c:
+                        c.execute('UPDATE users SET password_hash=? WHERE username=?',
+                                  (generate_password_hash(request.form['password']), user['username']))
+                    log('changed their password')
+                    flash('Password changed.', 'success')
+        return redirect(url_for('account'))
+    return render_template('account.html', user=user)
+
+
+@app.route('/students', methods=['GET', 'POST'])
+@need('mentor')
+def manage_students():
+    if request.method == 'POST':
+        full_name = request.form.get('full_name', '').strip()[:80]
+        username = request.form.get('username', '').strip().lower()
+        email = request.form.get('email', '').strip().lower()
+        if not full_name or not USERNAME_RE.match(username):
+            flash('Enter a full name and a valid username (3–20 lowercase letters, numbers, dots or underscores).', 'error')
+        elif email and not EMAIL_RE.match(email):
+            flash('Enter a valid email address.', 'error')
+        else:
+            temp = new_temp_password()
+            with conn() as c:
+                if c.execute('SELECT 1 FROM users WHERE username=? OR (lower(email)=? AND ?<>\'\')', (username, email, email)).fetchone():
+                    flash('An account with this username or email already exists.', 'error')
+                    return redirect(url_for('manage_students'))
+                c.execute('INSERT INTO users(username,full_name,email,password_hash,role,created) VALUES(?,?,?,?,?,?)',
+                          (username, full_name, email or None, generate_password_hash(temp), 'student', now()))
+                c.execute('INSERT OR IGNORE INTO practice_rooms(username,code,updated_by,updated,mentor_note) VALUES(?,?,?,?,?)',
+                          (username, '', '', now(), ''))
+            log(f'created a student account for {username}')
+            flash(f'Account created for {full_name}. Username: {username} · Temporary password: {temp}', 'success')
+        return redirect(url_for('manage_students'))
+    with conn() as c:
+        rows = c.execute(
+            "SELECT u.*, (SELECT COUNT(*) FROM submissions s WHERE s.username=u.username) attempts, "
+            "(SELECT ROUND(AVG(score)) FROM submissions s WHERE s.username=u.username) average "
+            "FROM users u WHERE role='student' ORDER BY active DESC, full_name").fetchall()
+    return render_template('students.html', rows=rows, join_code=setting('join_code'), online=online_students())
+
+
+@app.route('/students/<username>/reset-password', methods=['POST'])
+@need('mentor')
+def reset_student_password(username):
+    if not is_student(username):
+        abort(404)
+    temp = new_temp_password()
+    with conn() as c:
+        c.execute('UPDATE users SET password_hash=? WHERE username=?', (generate_password_hash(temp), username))
+    log(f'reset the password for {username}')
+    flash(f'Password reset for {display_name(username)}. Temporary password: {temp}', 'success')
+    return redirect(url_for('manage_students'))
+
+
+@app.route('/students/<username>/toggle', methods=['POST'])
+@need('mentor')
+def toggle_student(username):
+    user = user_map().get(username)
+    if not user or user['role'] != 'student':
+        abort(404)
+    with conn() as c:
+        c.execute('UPDATE users SET active=? WHERE username=?', (0 if user['active'] else 1, username))
+    flash(f'{user["full_name"]} has been {"deactivated" if user["active"] else "reactivated"}.', 'success')
+    return redirect(url_for('manage_students'))
+
+
+@app.route('/students/join-code', methods=['POST'])
+@need('mentor')
+def regenerate_join_code():
+    with conn() as c:
+        c.execute('UPDATE settings SET value=? WHERE key=?', (new_join_code(), 'join_code'))
+    flash('A new join code has been generated. The previous code no longer works.', 'success')
+    return redirect(url_for('manage_students'))
 
 
 # ---------------------------------------------------------------- Practice Rooms
@@ -495,14 +752,15 @@ def practice():
     if session['role'] == 'student':
         return redirect(url_for('practice_room', username=session['username']))
     with conn() as c:
-        for student in STUDENTS:
+        for student in students():
             c.execute('INSERT OR IGNORE INTO practice_rooms(username,code,updated_by,updated,mentor_note) VALUES(?,?,?,?,?)',
                       (student, '', '', now(), ''))
         rooms = c.execute(
             'SELECT r.*, (SELECT COUNT(*) FROM messages m WHERE m.room=r.username) message_count, '
             '(SELECT COUNT(*) FROM practice_runs p WHERE p.username=r.username) run_count '
             'FROM practice_rooms r ORDER BY r.username').fetchall()
-    rooms = [r for r in rooms if r['username'] in STUDENTS]
+    active = set(students())
+    rooms = [r for r in rooms if r['username'] in active]
     return render_template('practice_rooms.html', rooms=rooms, online=online_students())
 
 
@@ -510,7 +768,7 @@ def practice():
 @need()
 def practice_room(username):
     username = username.lower()
-    if username not in STUDENTS:
+    if not is_student(username):
         abort(404)
     is_mentor = session['role'] == 'mentor'
     if not is_mentor and session['username'] != username:
@@ -551,7 +809,7 @@ def save_room_code(username):
 @need('mentor')
 def save_mentor_note(username):
     username = username.lower()
-    if username not in STUDENTS:
+    if not is_student(username):
         abort(404)
     note = request.form.get('mentor_note', '').strip()[:2000]
     with conn() as c:
@@ -565,7 +823,7 @@ def store_chat(username, msg):
     msg = (msg or '').strip()[:1000]
     if not msg:
         return None
-    payload = {'username': session['username'], 'role': session['role'], 'message': msg, 'sent': now()}
+    payload = {'username': session['username'], 'name': display_name(session['username']), 'role': session['role'], 'message': msg, 'sent': now()}
     with conn() as c:
         c.execute('INSERT INTO messages(room,username,role,message,sent) VALUES(?,?,?,?,?)',
                   (username, payload['username'], payload['role'], msg, payload['sent']))
@@ -596,7 +854,7 @@ def practice_chat_api(username):
         abort(403)
     with conn() as c:
         rows = c.execute('SELECT username,role,message,sent FROM messages WHERE room=? ORDER BY id DESC LIMIT 100', (username,)).fetchall()
-    return jsonify([dict(r) for r in reversed(rows)])
+    return jsonify([dict(r, name=display_name(r['username'])) for r in reversed(rows)])
 
 
 @app.route('/practice/<username>/run', methods=['POST'])
@@ -619,7 +877,7 @@ def practice_run(username):
         c.execute('INSERT INTO practice_runs(username,code,input,output,error,ran,ran_by) VALUES(?,?,?,?,?,?,?)',
                   (username, code, inp, out, err, stamp, session['username']))
     # Shared console: everyone in the room sees the output of every run.
-    socketio.emit('practice_run_result', {'by': session['username'], 'ok': ok, 'output': out, 'error': err,
+    socketio.emit('practice_run_result', {'by': session['username'], 'name': display_name(session['username']), 'ok': ok, 'output': out, 'error': err,
                                           'ran': stamp, 'ms': ms}, to='practice:' + username)
     return jsonify(ok=ok, output=out, error=err, ms=ms, ran=stamp)
 
@@ -658,7 +916,7 @@ def practice_manage():
         desc = request.form.get('description', '').strip()
         assigned = request.form.get('assigned_to', 'all')
         starter = request.form.get('starter', '')
-        if assigned not in (*STUDENTS, 'all'):
+        if assigned != 'all' and not is_student(assigned):
             assigned = 'all'
         if not title or not desc:
             flash('Enter a question title and description.', 'error')
@@ -666,7 +924,7 @@ def practice_manage():
             with conn() as c:
                 c.execute('INSERT INTO practice_questions(title,description,starter,sample_input,expected,assigned_to,created_by,created) VALUES(?,?,?,?,?,?,?,?)',
                           (title, desc, starter, request.form.get('sample_input', ''), request.form.get('expected', ''), assigned, session['username'], now()))
-            targets = STUDENTS if assigned == 'all' else (assigned,)
+            targets = students() if assigned == 'all' else (assigned,)
             for st in targets:
                 socketio.emit('question_assigned', {'title': title}, to='practice:' + st)
                 socketio.emit('student_event', {'text': f'New practice question: {title}'}, to='user:' + st)
@@ -674,7 +932,7 @@ def practice_manage():
             return redirect(url_for('practice_manage'))
     with conn() as c:
         qs = c.execute('SELECT * FROM practice_questions ORDER BY id DESC').fetchall()
-    return render_template('practice_manage.html', questions=qs, students=STUDENTS)
+    return render_template('practice_manage.html', questions=qs)
 
 
 @app.route('/practice/question/<int:qid>/delete', methods=['POST'])
@@ -735,7 +993,7 @@ def socket_join_practice(data):
         return {'ok': False}
     join_room('practice:' + username)
     with _PRESENCE_LOCK:
-        _PRESENCE.setdefault(username, {})[request.sid] = {'username': session['username'], 'role': session['role']}
+        _PRESENCE.setdefault(username, {})[request.sid] = {'username': session['username'], 'name': display_name(session['username']), 'role': session['role']}
     with conn() as c:
         row = c.execute('SELECT code, updated_by, updated, help_requested FROM practice_rooms WHERE username=?', (username,)).fetchone()
     # Late joiners get the latest code immediately.
@@ -786,7 +1044,7 @@ def socket_typing(data):
     username = str((data or {}).get('username', '')).lower()
     if not can_access_room(username):
         return
-    emit('typing', {'username': session['username'], 'active': bool((data or {}).get('active'))},
+    emit('typing', {'username': session['username'], 'name': display_name(session['username']), 'active': bool((data or {}).get('active'))},
          to='practice:' + username, include_self=False)
 
 
@@ -818,7 +1076,7 @@ def chat_api():
         return jsonify([])
     with conn() as c:
         rows = c.execute('SELECT username,role,message,sent FROM messages WHERE room=? ORDER BY id DESC LIMIT 100', (session['username'],)).fetchall()
-    return jsonify([dict(r) for r in reversed(rows)])
+    return jsonify([dict(r, name=display_name(r['username'])) for r in reversed(rows)])
 
 
 init()

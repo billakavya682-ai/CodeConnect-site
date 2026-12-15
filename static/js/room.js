@@ -97,12 +97,12 @@
     box.textContent = '';
     people.forEach((p) => {
       const a = document.createElement('span');
-      a.className = 'avatar sm av-' + (p.role === 'mentor' ? 'mentor' : p.username);
-      a.textContent = p.username[0];
-      a.title = capitalize(p.username) + (p.username === CC.me ? ' (you)' : '');
+      a.className = 'avatar sm ' + CC.avatarClass(p.username, p.role);
+      a.textContent = CC.initials(p.name || p.username);
+      a.title = (p.name || p.username) + (p.username === CC.me ? ' (you)' : '');
       box.appendChild(a);
     });
-    const others = people.filter((p) => p.username !== CC.me).map((p) => capitalize(p.username));
+    const others = people.filter((p) => p.username !== CC.me).map((p) => p.name || capitalize(p.username));
     setConnection(true, others.length ? 'Live with ' + others.join(', ') : 'Live');
   }
 
@@ -129,13 +129,13 @@
     let typingTimer = null;
     socket.on('typing', (d) => {
       clearTimeout(typingTimer);
-      $('#typing').textContent = d.active ? capitalize(d.username) + ' is typing…' : '';
+      $('#typing').textContent = d.active ? (d.name || capitalize(d.username)) + ' is typing…' : '';
       if (d.active) typingTimer = setTimeout(() => { $('#typing').textContent = ''; }, 4000);
     });
 
     socket.on('practice_run_result', (d) => {
       addRun(d);
-      if (d.by !== CC.me) CC.renderOutput(output, d, 'Run by ' + capitalize(d.by) + ' at ' + timeOf(d.ran));
+      if (d.by !== CC.me) CC.renderOutput(output, d, 'Run by ' + (d.name || capitalize(d.by)) + ' at ' + timeOf(d.ran));
     });
     socket.on('help_update', (d) => { if (d.username === ROOM) setHelp(d.active, d.at, d.by); });
     socket.on('note_update', (d) => {
@@ -158,14 +158,14 @@
     const row = document.createElement('div');
     row.className = 'msg ' + m.role;
     const avatar = document.createElement('span');
-    avatar.className = 'avatar av-' + m.username;
-    avatar.textContent = m.username[0];
+    avatar.className = 'avatar ' + CC.avatarClass(m.username, m.role);
+    avatar.textContent = CC.initials(m.name || m.username);
     const body = document.createElement('div');
     body.className = 'body';
     const meta = document.createElement('div');
     meta.className = 'meta';
     const name = document.createElement('b');
-    name.textContent = m.username;
+    name.textContent = m.name || m.username;
     meta.append(name, document.createTextNode(m.sent));
     const text = document.createElement('div');
     text.className = 'text';

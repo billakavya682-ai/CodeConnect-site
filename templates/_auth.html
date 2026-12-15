@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block body_class %}auth-page{% endblock %}
+{% block flashes %}{% endblock %}
+{% block content %}
+<div class="auth">
+  <aside class="auth-aside">
+    <div>
+      <h1>Collaborative coding and assessment for training institutes</h1>
+      <p>A live Python workspace for every student, mentor support in real time, and automatically graded assessments.</p>
+      <ul class="auth-points">
+        <li>{{ icon('check') }}<span>Shared editor, chat and run console in every practice room</span></li>
+        <li>{{ icon('check') }}<span>Instant help requests from students to mentors</span></li>
+        <li>{{ icon('check') }}<span>Assessments graded against hidden test cases</span></li>
+        <li>{{ icon('check') }}<span>Performance reports for every student</span></li>
+      </ul>
+    </div>
+    <footer>&copy; CodeConnect</footer>
+  </aside>
+  <div class="auth-main">
+    <div class="auth-card">
+      {% block auth_card %}{% endblock %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('[data-toggle-password]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var input = document.getElementById(btn.dataset.togglePassword);
+    var show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.textContent = show ? 'Hide' : 'Show';
+  });
+});
+</script>
+{% endblock %}

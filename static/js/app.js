@@ -13,6 +13,16 @@
   CC.$$ = $$;
   CC.csrf = $('meta[name="csrf-token"]')?.content || '';
   CC.me = document.body.dataset.user || '';
+  CC.avatarClass = function (username, role) {
+    if (role === 'mentor') return 'av-mentor';
+    let n = 0;
+    for (const ch of username || '') n += ch.charCodeAt(0);
+    return 'av-' + (n % 6);
+  };
+  CC.initials = function (name) {
+    const parts = String(name || '?').trim().split(/\s+/);
+    return ((parts[0][0] || '?') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+  };
   CC.role = document.body.dataset.role || '';
 
   // Attach the CSRF token to every POST form.

@@ -15,7 +15,7 @@
       {% for q in questions %}
         <tr>
           <td><div class="cell-title">{{ q.title }}</div><div class="cell-sub">{{ q.description|truncate(120) }}</div></td>
-          <td>{% if q.assigned_to == 'all' %}<span class="label-tag primary">All students</span>{% else %}<span class="user-cell">{{ avatar(q.assigned_to, 'sm') }}{{ q.assigned_to }}</span>{% endif %}</td>
+          <td>{% if q.assigned_to == 'all' %}<span class="label-tag primary">All students</span>{% else %}<span class="user-cell">{{ avatar(q.assigned_to, 'sm') }}{{ q.assigned_to|display_name }}</span>{% endif %}</td>
           <td class="muted small">{{ q.created }}</td>
           <td class="actions-cell"><form method="post" action="{{ url_for('delete_practice_question', qid=q.id) }}" onsubmit="return confirm('Delete this practice question?')"><button class="btn btn-sm btn-danger" title="Delete">{{ icon('trash', 'i-sm') }}</button></form></td>
         </tr>
@@ -34,7 +34,7 @@
       <label for="qdesc">Description</label>
       <textarea id="qdesc" name="description" required rows="4"></textarea>
       <label for="assigned_to">Assign to</label>
-      <select id="assigned_to" name="assigned_to"><option value="all">All students</option>{% for st in students %}<option value="{{ st }}">{{ st|title }}</option>{% endfor %}</select>
+      <select id="assigned_to" name="assigned_to"><option value="all">All students</option>{% for st in students %}<option value="{{ st }}">{{ st|display_name }}</option>{% endfor %}</select>
       <label for="qstarter">Starter code <span class="label-hint">(optional)</span></label>
       <textarea id="qstarter" class="input-mono" name="starter" rows="4"></textarea>
       <div class="form-row">

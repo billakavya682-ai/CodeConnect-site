@@ -17,7 +17,7 @@
       {% for x in rows %}
         <tr>
           <td><span class="rank">{{ loop.index }}</span></td>
-          <td><a class="user-cell" href="{{ url_for('practice_room', username=x.username) }}">{{ avatar(x.username, 'sm') }}{{ x.username }}</a></td>
+          <td><a class="user-cell" href="{{ url_for('practice_room', username=x.username) }}">{{ avatar(x.username, 'sm') }}{{ x.username|display_name }}</a></td>
           <td class="num">{{ x.attempts }}</td>
           <td class="num">{{ x.best }}</td>
           <td class="num"><b>{{ x.average|int }}</b></td>
@@ -49,7 +49,7 @@
     <div class="panel">
       <div class="panel-header"><h2>No submissions yet</h2></div>
       <ul class="list">
-        {% for s in inactive %}<li><span class="user-cell">{{ avatar(s, 'sm') }}{{ s }}</span><a class="small" style="margin-left:auto" href="{{ url_for('practice_room', username=s) }}">Open room</a></li>{% endfor %}
+        {% for s in inactive %}<li><span class="user-cell">{{ avatar(s, 'sm') }}{{ s|display_name }}</span><a class="small" style="margin-left:auto" href="{{ url_for('practice_room', username=s) }}">Open room</a></li>{% endfor %}
       </ul>
     </div>
     {% endif %}
@@ -64,7 +64,7 @@
     <tbody>
     {% for s in subs %}
       <tr>
-        <td><span class="user-cell">{{ avatar(s.username, 'sm') }}{{ s.username }}</span></td>
+        <td><span class="user-cell">{{ avatar(s.username, 'sm') }}{{ s.username|display_name }}</span></td>
         <td>{{ s.title or 'Deleted assessment' }}</td>
         <td>{{ score_tag(s.score) }}</td>
         <td class="num">{{ s.passed }} / {{ s.total }}</td>

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, avatar %}
-{% block title %}{{ room.username|title }}'s Practice Room{% endblock %}
+{% block title %}{{ room.username|display_name }}'s Practice Room{% endblock %}
 {% block content %}
 {% set me = session.get('username') %}
 <div id="room" hidden data-room="{{ room.username }}" data-mentor="{{ '1' if is_mentor else '0' }}"
@@ -13,8 +13,8 @@
 <div class="page-header">
   <div class="room-header" style="width:100%">
     <div class="title">
-      <div class="breadcrumb">{% if is_mentor %}<a href="{{ url_for('practice') }}">Practice rooms</a>{% else %}<a href="{{ url_for('dashboard') }}">Dashboard</a>{% endif %}<span>/</span><span class="capitalize">{{ room.username }}</span></div>
-      <h1>{{ room.username|title }}'s Practice Room</h1>
+      <div class="breadcrumb">{% if is_mentor %}<a href="{{ url_for('practice') }}">Practice rooms</a>{% else %}<a href="{{ url_for('dashboard') }}">Dashboard</a>{% endif %}<span>/</span><span>{{ room.username|display_name }}</span></div>
+      <h1>{{ room.username|display_name }}'s Practice Room</h1>
       <p>Practice work is not graded. Changes are saved automatically and shared live with everyone in the room.</p>
     </div>
     <div class="presence">
@@ -30,7 +30,7 @@
 </div>
 
 <div class="alert alert-warning help-alert {{ 'show' if room.help_requested }}" id="helpBanner">{{ icon('bell') }}
-  <span class="grow" id="helpText">{% if is_mentor %}{{ room.username|title }} has requested help{% else %}Help requested. Your mentor has been notified.{% endif %}{% if room.help_requested %} ({{ room.help_requested }}){% endif %}</span>
+  <span class="grow" id="helpText">{% if is_mentor %}{{ room.username|display_name }} has requested help{% else %}Help requested. Your mentor has been notified.{% endif %}{% if room.help_requested %} ({{ room.help_requested }}){% endif %}</span>
 </div>
 
 <div class="panel panel-note" id="noteCard" style="margin-bottom:16px" {% if not room.mentor_note %}hidden{% endif %}>
@@ -88,9 +88,9 @@
       <div class="chat">
         <div class="chatlog" id="chatlog">
           {% for m in messages %}
-          <div class="msg {{ m.role }}">{{ avatar(m.username) }}<div class="body"><div class="meta"><b>{{ m.username }}</b>{{ m.sent }}</div><div class="text">{{ m.message }}</div></div></div>
+          <div class="msg {{ m.role }}">{{ avatar(m.username) }}<div class="body"><div class="meta"><b>{{ m.username|display_name }}</b>{{ m.sent }}</div><div class="text">{{ m.message }}</div></div></div>
           {% else %}
-          <div class="empty-state" id="chatEmpty">{{ icon('message') }}<strong>No messages</strong>Messages are visible only to {{ room.username|title }} and the mentor.</div>
+          <div class="empty-state" id="chatEmpty">{{ icon('message') }}<strong>No messages</strong>Messages are visible only to {{ room.username|display_name }} and the mentor.</div>
           {% endfor %}
         </div>
         <div class="typing" id="typing"></div>
@@ -114,7 +114,7 @@
     {% if is_mentor %}
     <div class="tab-panel" id="tabNote">
       <form method="post" action="{{ url_for('save_mentor_note', username=room.username) }}" class="panel-body" style="padding-top:0">
-        <label for="mentorNote">Feedback for {{ room.username|title }}</label>
+        <label for="mentorNote">Feedback for {{ room.username|display_name }}</label>
         <textarea id="mentorNote" name="mentor_note" maxlength="2000" rows="8">{{ room.mentor_note }}</textarea>
         <div class="form-hint">Shown at the top of the student's room and dashboard.</div>
         <div class="form-actions"><button class="btn btn-primary">Save feedback</button></div>

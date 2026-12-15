@@ -71,12 +71,28 @@ python app.py
 
 Open <http://127.0.0.1:5000>.
 
-### Demo accounts
+### Accounts
 
-| Role    | Username                                   | Password     |
-|---------|--------------------------------------------|--------------|
-| Mentor  | `mentor`                                   | `mentor123`  |
-| Student | `kavya`, `priyanka`, `maleha`, `saniya`, `vinay` | `student123` |
+The first start creates the database with a mentor account:
+
+| Username | Initial password |
+|----------|------------------|
+| `mentor` | `mentor123` (set with `CODECONNECT_MENTOR_PASSWORD`) |
+
+Change the password after the first sign-in under **Account settings**.
+
+Students get access in two ways:
+
+- **Self sign-up.** The mentor shares the join code shown on the **Students** page. Students
+  open **Create account** and enter their details and the code. A new code can be generated at
+  any time, and the old one stops working straight away.
+- **Created by the mentor.** On the **Students** page the mentor enters a name and username,
+  and the app generates a temporary password. The same page can reset passwords and
+  deactivate or reactivate accounts.
+
+In development, five sample students are also created (`kavya`, `priyanka`, `maleha`, `saniya`,
+`vinay`, password `student123`) so the dashboards have data. Set `SEED_DEMO_STUDENTS=0` to
+start with no students.
 
 To try the real-time features on one machine, sign in as a student in one browser window and
 as the mentor in a private window.
@@ -112,12 +128,12 @@ docker compose up --build -d
 |-------------------------------|------------------------------------------------------|
 | `APP_ENV`                     | `production` enables production checks               |
 | `CODECONNECT_SECRET`          | Session signing key (required in production)         |
-| `CODECONNECT_DEMO_PASSWORD`   | Password for the student accounts                    |
-| `CODECONNECT_MENTOR_PASSWORD` | Password for the mentor account                      |
+| `CODECONNECT_MENTOR_PASSWORD` | Initial mentor password (first start only)           |
+| `SEED_DEMO_STUDENTS`          | `1` creates five sample students on first start      |
+| `CODECONNECT_DEMO_PASSWORD`   | Password for the sample students                     |
 | `CODECONNECT_DB`              | SQLite database path                                 |
 | `COOKIE_SECURE`               | `1` when served over HTTPS                           |
 | `TRUST_PROXY`                 | `1` behind a reverse proxy (Render, Nginx)           |
-| `SHOW_DEMO_ACCOUNTS`          | `1` lists demo accounts on the sign-in page          |
 | `ENABLE_CODE_RUNNER`          | `1` allows code execution when `APP_ENV=production`  |
 
 ## Security notes

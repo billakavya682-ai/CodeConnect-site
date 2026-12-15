@@ -13,7 +13,7 @@
 {% if help_rooms %}
 <div class="alert alert-warning">{{ icon('bell') }}
   <span class="grow"><b>{{ help_rooms|length }} open help request{{ 's' if help_rooms|length > 1 }}:</b>
-  {% for h in help_rooms %}<a href="{{ url_for('practice_room', username=h.username) }}" class="capitalize">{{ h.username }}</a>{{ ', ' if not loop.last }}{% endfor %}</span>
+  {% for h in help_rooms %}<a href="{{ url_for('practice_room', username=h.username) }}" >{{ h.username|display_name }}</a>{{ ', ' if not loop.last }}{% endfor %}</span>
 </div>
 {% endif %}
 
@@ -31,7 +31,7 @@
     <tbody>
     {% for s in students %}
       <tr>
-        <td><span class="user-cell"><span class="avatar av-{{ s }} {{ 'online' if s in online }}" data-online-user="{{ s }}">{{ s[0] }}</span>{{ s }}</span></td>
+        <td><span class="user-cell"><span class="avatar {{ s|avatar_class }} {{ 'online' if s in online }}" data-online-user="{{ s }}">{{ s|initials }}</span>{{ s|display_name }}</span></td>
         <td><span class="connection" data-online-label="{{ s }}"><span class="status-dot {{ 'on' if s in online }}"></span>{{ 'In practice room' if s in online else 'Offline' }}</span></td>
         <td class="actions-cell"><a class="btn btn-sm" href="{{ url_for('practice_room', username=s) }}">Open room</a></td>
       </tr>
@@ -75,7 +75,7 @@
       <tbody>
       {% for s in submissions %}
         <tr>
-          <td><span class="user-cell">{{ avatar(s.username, 'sm') }}{{ s.username }}</span></td>
+          <td><span class="user-cell">{{ avatar(s.username, 'sm') }}{{ s.username|display_name }}</span></td>
           <td>{{ s.title or 'Deleted assessment' }}<div class="cell-sub">{{ s.submitted }}</div></td>
           <td>{{ score_tag(s.score) }}</td>
           <td class="actions-cell"><a class="btn btn-sm" href="{{ url_for('result', rid=s.id) }}">Review</a></td>
@@ -91,7 +91,7 @@
     <div class="panel-header"><h2>Activity</h2></div>
     <ul class="list">
       {% for x in activity %}
-      <li>{{ avatar(x.username if x.username in students else 'mentor', 'sm') }}<div class="small"><b class="capitalize">{{ x.username }}</b> {{ x.action }}<div class="tiny muted">{{ x.at }}</div></div></li>
+      <li>{{ avatar(x.username, 'sm') }}<div class="small"><b>{{ x.username|display_name }}</b> {{ x.action }}<div class="tiny muted">{{ x.at }}</div></div></li>
       {% else %}
       <li class="muted small">No activity recorded yet.</li>
       {% endfor %}

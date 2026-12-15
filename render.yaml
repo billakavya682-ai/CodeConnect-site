@@ -18,13 +18,15 @@ services:
         value: "1"
       - key: TRUST_PROXY
         value: "1"
-      # Demo deployment settings (classroom showcase). Change the passwords and
-      # set SHOW_DEMO_ACCOUNTS=0 for real students.
-      - key: CODECONNECT_DEMO_PASSWORD
-        value: student123
+      # Password for the initial mentor account, used only when the database is
+      # first created. Sign in and change it under Account settings.
       - key: CODECONNECT_MENTOR_PASSWORD
         value: mentor123
-      - key: SHOW_DEMO_ACCOUNTS
+      # Seed five sample students (password below) so the platform has data to
+      # show. Set to "0" for a clean install where students sign up with the join code.
+      - key: SEED_DEMO_STUDENTS
         value: "1"
+      - key: CODECONNECT_DEMO_PASSWORD
+        value: student123
       - key: ENABLE_CODE_RUNNER
         value: "1"

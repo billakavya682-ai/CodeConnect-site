@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, avatar %}
+{% block title %}Students{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div><h1>Students</h1><p>Create accounts, reset passwords and control who can access the platform.</p></div>
+</div>
+<div class="layout-main">
+  <div class="panel">
+    <div class="panel-header"><h2>All students</h2><span class="muted small">{{ rows|selectattr('active')|list|length }} active · {{ rows|length }} total</span></div>
+    {% if rows %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Student</th><th>Email</th><th>Status</th><th class="num">Attempts</th><th class="num">Average</th><th>Last sign-in</th><th></th></tr></thead>
+      <tbody>
+      {% for u in rows %}
+        <tr class="{{ 'row-muted' if not u.active }}">
+          <td><span class="user-cell"><span class="avatar sm {{ u.username|avatar_class }} {{ 'online' if u.username in online }}">{{ u.username|initials }}</span><span><b>{{ u.full_name }}</b><div class="cell-sub">@{{ u.username }}</div></span></span></td>
+          <td class="small">{{ u.email or '—' }}</td>
+          <td>{% if u.active %}<span class="label-tag success">Active</span>{% else %}<span class="label-tag">Deactivated</span>{% endif %}</td>
+          <td class="num">{{ u.attempts }}</td>
+          <td class="num">{{ (u.average|int ~ '%') if u.average is not none else '—' }}</td>
+          <td class="small muted">{{ u.last_login or 'Never' }}</td>
+          <td class="actions-cell">
+            {% if u.active %}<a class="btn btn-sm" href="{{ url_for('practice_room', username=u.username) }}">Room</a>{% endif %}
+            <form method="post" action="{{ url_for('reset_student_password', username=u.username) }}" onsubmit="return confirm('Generate a new temporary password for {{ u.full_name }}?');"><button class="btn btn-sm">Reset password</button></form>
+            <form method="post" action="{{ url_for('toggle_student', username=u.username) }}"><button class="btn btn-sm {{ 'btn-danger' if u.active }}">{{ 'Deactivate' if u.active else 'Reactivate' }}</button></form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <div class="empty-state">{{ icon('users') }}<strong>No students yet</strong>Add a student or share the join code.</div>
+    {% endif %}
+  </div>
+  <div class="stack">
+    <div class="panel">
+      <div class="panel-header"><h2>Join code</h2></div>
+      <div class="panel-body">
+        <p class="small muted">Students enter this code when they create their own account.</p>
+        <div class="join-code" id="joinCode">{{ join_code }}</div>
+        <div class="actions" style="margin-top:12px">
+          <button type="button" class="btn btn-sm" id="copyCode">Copy</button>
+          <form method="post" action="{{ url_for('regenerate_join_code') }}" onsubmit="return confirm('Generate a new code? The current code will stop working.');"><button class="btn btn-sm">Generate new code</button></form>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><h2>Add a student</h2></div>
+      <form method="post" class="panel-body" style="padding-top:0">
+        <label for="full_name">Full name</label>
+        <input id="full_name" name="full_name" required>
+        <label for="username">Username</label>
+        <input id="username" name="username" required pattern="[a-z0-9][a-z0-9_.]{2,19}">
+        <label for="email">Email <span class="label-hint">(optional)</span></label>
+        <input id="email" name="email" type="email">
+        <div class="form-hint">A temporary password is generated and shown once after the account is created.</div>
+        <div class="form-actions"><button class="btn btn-primary">Create account</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('copyCode').addEventListener('click', function () {
+  var code = document.getElementById('joinCode').textContent.trim();
+  if (navigator.clipboard) navigator.clipboard.writeText(code).then(function () { CC.toast('Copied', 'Join code copied to clipboard.', 'success'); });
+});
+</script>
+{% endblock %}

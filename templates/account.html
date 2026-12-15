@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar %}
+{% block title %}Account settings{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div><h1>Account settings</h1><p>Manage your profile and password.</p></div>
+</div>
+<div class="layout-wide">
+  <div class="panel">
+    <div class="panel-header"><h2>Profile</h2></div>
+    <form method="post" class="panel-body" style="padding-top:0">
+      <input type="hidden" name="action" value="profile">
+      <div class="user-cell" style="margin-top:16px">{{ avatar(user.username, 'lg') }}<div><b>{{ user.full_name }}</b><div class="tiny muted">{{ user.role|capitalize }} · member since {{ (user.created or '').split(' ')[0] }}</div></div></div>
+      <label for="username">Username</label>
+      <input id="username" value="{{ user.username }}" disabled>
+      <div class="form-hint">Usernames cannot be changed.</div>
+      <label for="full_name">Full name</label>
+      <input id="full_name" name="full_name" required value="{{ user.full_name }}" autocomplete="name">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" value="{{ user.email or '' }}" autocomplete="email">
+      <div class="form-actions"><button class="btn btn-primary">Save profile</button></div>
+    </form>
+  </div>
+  <div class="panel">
+    <div class="panel-header"><h2>Change password</h2></div>
+    <form method="post" class="panel-body" style="padding-top:0">
+      <input type="hidden" name="action" value="password">
+      <label for="current">Current password</label>
+      <input id="current" name="current" type="password" required autocomplete="current-password">
+      <label for="password">New password</label>
+      <input id="password" name="password" type="password" required minlength="8" autocomplete="new-password">
+      <div class="form-hint">At least 8 characters, including letters and numbers.</div>
+      <label for="confirm">Confirm new password</label>
+      <input id="confirm" name="confirm" type="password" required autocomplete="new-password">
+      <div class="form-actions"><button class="btn btn-primary">Update password</button></div>
+    </form>
+    {% if user.last_login %}<div class="panel-footer tiny muted">Last sign-in: {{ user.last_login }}</div>{% endif %}
+  </div>
+</div>
+{% endblock %}

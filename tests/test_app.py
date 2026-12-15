@@ -1,5 +1,6 @@
 """CodeConnect integration tests. Run with: python -m pytest -q"""
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -39,13 +40,67 @@ class CodeConnectTests(unittest.TestCase):
     def sock(self, client):
         return codeconnect.socketio.test_client(codeconnect.app, flask_test_client=client)
 
+    # ---------------------------------------------------------------- accounts
+    def test_signup_with_join_code(self):
+        client = codeconnect.app.test_client()
+        data = {'full_name': 'Arjun Rao', 'username': 'arjun', 'email': 'arjun@example.com',
+                'password': 'secret123', 'confirm': 'secret123', 'join_code': 'WRONG000'}
+        bad = client.post('/signup', data=data)
+        self.assertIn(b'join code is not valid', bad.data)
+        data['join_code'] = codeconnect.setting('join_code').lower()
+        ok = client.post('/signup', data=data, follow_redirects=True)
+        self.assertIn(b'Your account has been created', ok.data)
+        self.assertEqual(client.get('/practice/arjun').status_code, 200)
+        dup = codeconnect.app.test_client().post('/signup', data=data)
+        self.assertIn(b'already exists', dup.data)
+        weak = dict(data, username='arjun2', email='a2@example.com', password='short', confirm='short')
+        self.assertIn(b'at least 8', codeconnect.app.test_client().post('/signup', data=weak).data)
+        # sign in by email
+        self.login('arjun@example.com', 'secret123')
+
+    def test_account_profile_and_password(self):
+        client = self.login('saniya')
+        r = client.post('/account', data={'action': 'password', 'current': 'nope', 'password': 'newpass123', 'confirm': 'newpass123'}, follow_redirects=True)
+        self.assertIn(b'current password is incorrect', r.data)
+        r = client.post('/account', data={'action': 'password', 'current': 'student123', 'password': 'newpass123', 'confirm': 'newpass123'}, follow_redirects=True)
+        self.assertIn(b'Password changed', r.data)
+        self.login('saniya', 'newpass123')
+        r = client.post('/account', data={'action': 'profile', 'full_name': 'Saniya P', 'email': 'saniya@example.com'}, follow_redirects=True)
+        self.assertIn(b'Profile updated', r.data)
+        self.assertIn(b'Saniya P', r.data)
+        client.post('/account', data={'action': 'password', 'current': 'newpass123', 'password': 'student123x', 'confirm': 'student123x'})
+        with codeconnect.conn() as c:
+            c.execute('UPDATE users SET password_hash=?, full_name=? WHERE username=?',
+                      (codeconnect.generate_password_hash('student123'), 'Saniya Patel', 'saniya'))
+
+    def test_mentor_manages_students(self):
+        mentor = self.login('mentor', 'mentor123')
+        r = mentor.post('/students', data={'full_name': 'Rahul Verma', 'username': 'rahul', 'email': ''}, follow_redirects=True)
+        self.assertIn(b'Temporary password', r.data)
+        temp = re.search(rb'Temporary password: ([A-Za-z0-9]+)', r.data).group(1).decode()
+        self.login('rahul', temp)
+        r = mentor.post('/students/rahul/reset-password', follow_redirects=True)
+        new = re.search(rb'Temporary password: ([A-Za-z0-9]+)', r.data).group(1).decode()
+        self.assertNotEqual(temp, new)
+        mentor.post('/students/rahul/toggle')
+        blocked = codeconnect.app.test_client().post('/', data={'username': 'rahul', 'password': new})
+        self.assertEqual(blocked.status_code, 403)
+        mentor.post('/students/rahul/toggle')
+        self.login('rahul', new)
+        old_code = codeconnect.setting('join_code')
+        mentor.post('/students/join-code')
+        self.assertNotEqual(old_code, codeconnect.setting('join_code'))
+        student = self.login('kavya')
+        self.assertEqual(student.get('/students').status_code, 302)
+        self.assertEqual(student.post('/students/vinay/reset-password').status_code, 302)
+
     # ---------------------------------------------------------------- auth & pages
     def test_landing_and_bad_login(self):
         client = codeconnect.app.test_client()
         self.assertIn(b'Sign in', client.get('/').data)
         bad = client.post('/', data={'username': 'kavya', 'password': 'wrong'})
         self.assertEqual(bad.status_code, 401)
-        self.assertIn(b'Invalid username or password', bad.data)
+        self.assertIn(b'Incorrect username or password', bad.data)
 
     def test_csrf_rejects_missing_token(self):
         codeconnect.app.config['WTF_CSRF_ENABLED'] = True
@@ -63,10 +118,10 @@ class CodeConnectTests(unittest.TestCase):
 
     def test_all_pages_render(self):
         student = self.login('kavya')
-        for url in ('/dashboard', '/practice/kavya'):
+        for url in ('/dashboard', '/practice/kavya', '/account'):
             self.assertEqual(student.get(url).status_code, 200, url)
         mentor = self.login('mentor', 'mentor123')
-        for url in ('/mentor', '/performance', '/practice', '/practice/manage', '/assessment/new', '/practice/vinay'):
+        for url in ('/mentor', '/performance', '/practice', '/practice/manage', '/assessment/new', '/practice/vinay', '/students', '/account'):
             self.assertEqual(mentor.get(url).status_code, 200, url)
         self.assertEqual(mentor.get('/does-not-exist').status_code, 404)
         self.assertEqual(student.get('/static/js/app.js').status_code, 200)
@@ -88,7 +143,8 @@ class CodeConnectTests(unittest.TestCase):
             client = self.login(username)
             response = client.get('/practice', follow_redirects=True)
             self.assertEqual(response.status_code, 200)
-            self.assertIn((username.title() + "'s Practice Room").encode(), response.data)
+            full = dict(codeconnect.SEED_STUDENTS)[username]
+            self.assertIn((full + "'s Practice Room").encode(), response.data)
             other = 'priyanka' if username != 'priyanka' else 'kavya'
             self.assertEqual(client.get('/practice/' + other).status_code, 403)
 

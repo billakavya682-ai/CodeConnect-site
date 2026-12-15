@@ -7,10 +7,10 @@
   <div>
     <div class="breadcrumb">{% if is_mentor %}<a href="{{ url_for('performance') }}">Performance</a>{% else %}<a href="{{ url_for('dashboard') }}">Dashboard</a>{% endif %}<span>/</span><span>Submission #{{ r.id }}</span></div>
     <h1>{{ r.title or 'Deleted assessment' }}</h1>
-    <p>Submitted by <span class="capitalize">{{ r.username }}</span> on {{ r.submitted }}</p>
+    <p>Submitted by <span>{{ r.username|display_name }}</span> on {{ r.submitted }}</p>
   </div>
   <div class="actions">
-    {% if is_mentor %}<a class="btn" href="{{ url_for('practice_room', username=r.username) }}">Open {{ r.username|title }}'s room</a>
+    {% if is_mentor %}<a class="btn" href="{{ url_for('practice_room', username=r.username) }}">Open {{ r.username|display_name }}'s room</a>
     {% elif r.aid %}<a class="btn btn-primary" href="{{ url_for('editor', aid=r.aid) }}">{{ icon('refresh', 'i-sm') }}Try again</a>{% endif %}
   </div>
 </div>
@@ -22,7 +22,7 @@
       <div class="small" style="margin-bottom:6px"><b>{{ r.passed }} of {{ r.total }}</b> test cases passed</div>
       <div class="meter {{ meter_class(r.score) }}" style="height:8px"><span style="width:{{ r.score }}%"></span></div>
     </div>
-    <span class="user-cell">{{ avatar(r.username) }}{{ r.username }}</span>
+    <span class="user-cell">{{ avatar(r.username) }}{{ r.username|display_name }}</span>
   </div>
 </div>
 

@@ -1,0 +1,9 @@
+{% from "_macros.html" import icon %}
+{% with items = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in items %}
+    <div class="alert {{ 'alert-error' if cat == 'error' else 'alert-success' }}" role="status">
+      {{ icon('alert' if cat == 'error' else 'check-circle') }}<span class="grow">{{ msg }}</span>
+      <button class="alert-close" type="button" aria-label="Dismiss">{{ icon('x', 'i-sm') }}</button>
+    </div>
+    {% endfor %}
+  {% endwith %}

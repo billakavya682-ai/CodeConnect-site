@@ -3,7 +3,7 @@
 {%- endmacro %}
 
 {% macro avatar(username, cls='') -%}
-<span class="avatar av-{{ username }} {{ cls }}">{{ username[0] }}</span>
+<span class="avatar {{ username|avatar_class }} {{ cls }}" title="{{ username|display_name }}">{{ username|initials }}</span>
 {%- endmacro %}
 
 {% macro score_tag(score) -%}

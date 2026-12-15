@@ -13,8 +13,8 @@
   {% for r in rooms %}
   <div class="panel room-card {{ 'needs-help' if r.help_requested }}" data-room-card="{{ r.username }}">
     <div class="room-card-head">
-      <span class="avatar av-{{ r.username }} {{ 'online' if r.username in online }}" data-online-user="{{ r.username }}">{{ r.username[0] }}</span>
-      <span class="name">{{ r.username }}</span>
+      <span class="avatar {{ r.username|avatar_class }} {{ 'online' if r.username in online }}" data-online-user="{{ r.username }}">{{ r.username|initials }}</span>
+      <span class="name">{{ r.username|display_name }}</span>
       <span class="label-tag warning help-badge" {% if not r.help_requested %}hidden{% endif %}>{{ icon('bell', 'i-sm') }}Help requested</span>
       <span class="connection" data-online-label="{{ r.username }}"><span class="status-dot {{ 'on' if r.username in online }}"></span>{{ 'Online' if r.username in online else 'Offline' }}</span>
     </div>
@@ -24,7 +24,7 @@
       <span><b>{{ r.run_count }}</b> runs</span>
       <span style="margin-left:auto">Edited {{ r.updated.split(' ')[0] if r.updated_by else '—' }}</span>
     </div>
-    <div class="panel-footer"><a class="btn btn-block" href="{{ url_for('practice_room', username=r.username) }}">Join {{ r.username|title }}'s room</a></div>
+    <div class="panel-footer"><a class="btn btn-block" href="{{ url_for('practice_room', username=r.username) }}">Join {{ r.username|display_name }}'s room</a></div>
   </div>
   {% endfor %}
 </div>
