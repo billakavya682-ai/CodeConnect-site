@@ -11,21 +11,30 @@ grades coding assessments automatically against hidden test cases.
 ## Features
 
 **Practice rooms (real time)**
-- Shared Python editor with syntax highlighting; edits sync live and non-overlapping
+- Shared editor for Python, JavaScript, C and Java with syntax highlighting; edits sync live and non-overlapping
   concurrent edits are merged.
 - Presence indicator, room chat with typing indicator, and a shared run console.
 - Help requests: students request help from their room and mentors are notified on any page.
 - Mentor feedback and newly assigned questions are pushed to the student immediately.
+- Mentor live view of every student's code, line-by-line comments, and code playback.
 
 **Assessments**
 - Mentors create, edit, publish and delete assessments.
 - Automatic grading; students see one sample test case, the remaining cases stay hidden.
 - Sample check before submission, auto-saved drafts and a per-attempt timer.
+- Optional due date and time limit with a countdown and automatic submission.
+- Assessments can target one batch of students.
+- Similarity report that flags pairs of submissions with closely matching code.
 
 **Reporting**
 - Student dashboard with scores and practice activity.
 - Mentor overview: online students, open help requests, assessment statistics, activity log.
-- Performance report: ranking, average scores, practice and chat activity, all submissions.
+- Performance report: ranking, average scores, practice and chat activity, all submissions,
+  filter by batch and export to CSV (opens in Excel).
+- Per-student report that can be printed or saved as PDF.
+- Leaderboard and eight achievement badges.
+- Email notifications (account details, new assessments, mentor notes, password reset links);
+  every message is listed in the mentor's email log.
 
 **Platform**
 - Role-based access, hashed passwords, CSRF protection, same-origin WebSocket policy,
@@ -121,6 +130,9 @@ python -m pytest -q
    the build, the start command, a generated secret key and the health check.
 3. Apply. The application is served at `https://<service>.onrender.com`.
 
+The blueprint uses the Docker runtime so the image includes `gcc`, a JDK and Node.js for
+C, Java and JavaScript. Only languages whose tools are installed are offered to users.
+
 On the free plan the service sleeps when idle and the filesystem is ephemeral, so the SQLite
 database is reset on redeploy. Attach a persistent disk and set `CODECONNECT_DB` to keep data.
 
@@ -144,6 +156,10 @@ docker compose up --build -d
 | `COOKIE_SECURE`               | `1` when served over HTTPS                           |
 | `TRUST_PROXY`                 | `1` behind a reverse proxy (Render, Nginx)           |
 | `ENABLE_CODE_RUNNER`          | `1` allows code execution when `APP_ENV=production`  |
+| `APP_TIMEZONE`                | Time zone for due dates (default `Asia/Kolkata`)     |
+| `SMTP_HOST`, `SMTP_PORT`      | Mail server for notifications (port default `587`)   |
+| `SMTP_USER`, `SMTP_PASSWORD`  | Mail server login                                    |
+| `SMTP_FROM`, `SMTP_SSL`       | Sender address; `SMTP_SSL=1` for implicit TLS (465)  |
 
 ## Security notes
 
