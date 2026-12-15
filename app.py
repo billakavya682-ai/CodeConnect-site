@@ -40,7 +40,12 @@ DB = os.environ.get('CODECONNECT_DB', os.path.join(os.path.dirname(os.path.abspa
 # Initial accounts created on first start (an empty users table).
 INITIAL_MENTOR = ('mentor', 'Course Mentor', os.environ.get('CODECONNECT_MENTOR_PASSWORD', 'mentor123'))
 from content import ASSESSMENTS, PRACTICE_QUESTIONS, CODE_EXAMPLES, WELCOME_CODE  # noqa: E402
-CONTENT_VERSION = '2'
+CONTENT_VERSION = '3'
+# Built-in items from earlier content versions that are no longer part of the course.
+RETIRED_ASSESSMENTS = ('Second Largest Number', 'Reverse the Words', 'Anagram Check', 'Most Frequent Word',
+                       'Temperature Converter', 'Factorial')
+RETIRED_PRACTICE = ('Star Triangle', 'Sum and Average', 'Remove Duplicates', 'Character Count',
+                    'Circle Area Function', 'Title Case Converter')
 SEED_STUDENTS = (('kavya', 'Kavya Reddy'), ('priyanka', 'Priyanka Sharma'), ('maleha', 'Maleha Khan'),
                  ('saniya', 'Saniya Patel'), ('vinay', 'Vinay Kumar'))
 SEED_DEMO_STUDENTS = os.environ.get('SEED_DEMO_STUDENTS', '0' if APP_ENV == 'production' else '1') == '1'
@@ -222,17 +227,26 @@ def seed_content(c):
     done = c.execute("SELECT value FROM settings WHERE key='content_version'").fetchone()
     if done and done['value'] == CONTENT_VERSION:
         return
+    c.executemany('DELETE FROM assessments WHERE title=?', [(t,) for t in RETIRED_ASSESSMENTS])
+    c.executemany("DELETE FROM practice_questions WHERE title=? AND created_by=?", [(t, INITIAL_MENTOR[0]) for t in RETIRED_PRACTICE])
     have = {r['title'] for r in c.execute('SELECT title FROM assessments')}
     for a in ASSESSMENTS:
-        if a['title'] not in have:
+        if a['title'] in have:
+            c.execute('UPDATE assessments SET starter=? WHERE title=?', (a['starter'], a['title']))
+        else:
             c.execute('INSERT INTO assessments(title,description,starter,sample_input,expected,cases,status,created) VALUES(?,?,?,?,?,?,?,?)',
                       (a['title'], a['description'], a['starter'], a['sample_input'], a['expected'], a['cases'], 'Published', now()))
+    for q in PRACTICE_QUESTIONS:  # keep one copy of each built-in question
+        c.execute('DELETE FROM practice_questions WHERE title=? AND id > (SELECT MIN(id) FROM practice_questions WHERE title=?)',
+                  (q['title'], q['title']))
     have = {r['title'] for r in c.execute('SELECT title FROM practice_questions')}
     for q in PRACTICE_QUESTIONS:
-        if q['title'] not in have:
+        if q['title'] in have:
+            c.execute('UPDATE practice_questions SET starter=? WHERE title=?', (q['starter'], q['title']))
+        else:
             c.execute('INSERT INTO practice_questions(title,description,starter,sample_input,expected,assigned_to,created_by,created) VALUES(?,?,?,?,?,?,?,?)',
                       (q['title'], q['description'], q['starter'], q['sample_input'], q['expected'], 'all', INITIAL_MENTOR[0], now()))
-    c.execute("UPDATE practice_rooms SET code=? WHERE code='' AND COALESCE(updated_by,'')=''", (WELCOME_CODE,))
+    c.execute("UPDATE practice_rooms SET code=? WHERE COALESCE(updated_by,'')=''", (WELCOME_CODE,))
     c.execute('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)', ('content_version', CONTENT_VERSION))
 
 
@@ -975,6 +989,15 @@ def delete_practice_question(qid):
     with conn() as c:
         c.execute('DELETE FROM practice_questions WHERE id=?', (qid,))
     flash('Practice question deleted.', 'success')
+    return redirect(url_for('practice_manage'))
+
+
+@app.route('/practice/question/<int:qid>/clear-answer', methods=['POST'])
+@need('mentor')
+def clear_practice_answer(qid):
+    with conn() as c:
+        c.execute("UPDATE practice_questions SET starter='' WHERE id=?", (qid,))
+    flash('Answer removed. Students now start this question with an empty editor.', 'success')
     return redirect(url_for('practice_manage'))
 
 

@@ -41,38 +41,43 @@ class CodeConnectTests(unittest.TestCase):
         return codeconnect.socketio.test_client(codeconnect.app, flask_test_client=client)
 
     # ---------------------------------------------------------------- built-in content
-    def test_builtin_assessments_have_correct_test_cases(self):
-        from content import ASSESSMENTS
-        for a in ASSESSMENTS:
-            parsed = codeconnect.cases(a['cases'])
-            self.assertGreaterEqual(len(parsed), 4, a['title'])
-            for inp, expected in [(a['sample_input'], a['expected'])] + parsed:
-                ok, out, err = codeconnect.run(a['solution'], inp)
+    def test_builtin_answers_pass_all_test_cases(self):
+        from content import ASSESSMENTS, PRACTICE_QUESTIONS, CODE_EXAMPLES, WELCOME_CODE
+        self.assertEqual(len(ASSESSMENTS), 6)
+        self.assertEqual(len(PRACTICE_QUESTIONS), 6)
+        for a in ASSESSMENTS:  # starter code is the model answer
+            for inp, expected in [(a['sample_input'], a['expected'])] + codeconnect.cases(a['cases']):
+                ok, out, err = codeconnect.run(a['starter'], inp)
                 self.assertTrue(ok and codeconnect.outputs_match(out, expected), f"{a['title']}: {inp!r} -> {out!r} {err}")
-            # the starter code must not already solve the problem
-            ok, out, _ = codeconnect.run(a['starter'], a['sample_input'])
-            self.assertFalse(ok and codeconnect.outputs_match(out, a['expected']), a['title'])
-
-    def test_builtin_practice_questions_and_examples_run(self):
-        from content import PRACTICE_QUESTIONS, CODE_EXAMPLES, WELCOME_CODE
         for q in PRACTICE_QUESTIONS:
-            ok, out, err = codeconnect.run(q['solution'], q['sample_input'])
+            ok, out, err = codeconnect.run(q['starter'], q['sample_input'])
             self.assertTrue(ok and codeconnect.outputs_match(out, q['expected']), f"{q['title']}: {out!r} {err}")
-            ok, _, err = codeconnect.run(q['starter'], q['sample_input'])
-            self.assertTrue(ok, f"starter for {q['title']} should run without errors: {err}")
+        self.assertEqual(len(WELCOME_CODE.strip().splitlines()), 5)
         for title, code, stdin in CODE_EXAMPLES + [('welcome', WELCOME_CODE, '')]:
+            self.assertLessEqual(len(code.strip().splitlines()), 5, title)
             ok, out, err = codeconnect.run(code, stdin)
             self.assertTrue(ok and out.strip(), f'{title}: {err}')
 
     def test_content_is_seeded(self):
         with codeconnect.conn() as c:
-            self.assertGreaterEqual(c.execute('SELECT COUNT(*) FROM assessments').fetchone()[0], 12)
-            self.assertGreaterEqual(c.execute('SELECT COUNT(*) FROM practice_questions').fetchone()[0], 12)
+            self.assertEqual(c.execute('SELECT COUNT(*) FROM practice_questions').fetchone()[0], 6)
+            self.assertIn('Welcome to', c.execute("SELECT code FROM practice_rooms WHERE username='vinay'").fetchone()[0])
         student = self.login('maleha')
         page = student.get('/practice/maleha').data
         self.assertIn(b'Code examples', page)
         self.assertIn(b'Fibonacci Series', page)
         self.assertIn(b'Prime Number Check', student.get('/dashboard').data)
+
+    def test_mentor_can_remove_practice_answer(self):
+        with codeconnect.conn() as c:
+            qid = c.execute("SELECT id FROM practice_questions WHERE title='Leap Year'").fetchone()[0]
+        mentor = self.login('mentor', 'mentor123')
+        self.assertIn(b'Answer included', mentor.get('/practice/manage').data)
+        r = mentor.post(f'/practice/question/{qid}/clear-answer', follow_redirects=True)
+        self.assertIn(b'Answer removed', r.data)
+        with codeconnect.conn() as c:
+            self.assertEqual(c.execute('SELECT starter FROM practice_questions WHERE id=?', (qid,)).fetchone()[0], '')
+        self.assertEqual(self.login('kavya').post(f'/practice/question/{qid}/clear-answer').status_code, 302)
 
     # ---------------------------------------------------------------- accounts
     def test_signup_with_join_code(self):

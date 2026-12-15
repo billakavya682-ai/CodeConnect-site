@@ -97,6 +97,15 @@ start with no students.
 To try the real-time features on one machine, sign in as a student in one browser window and
 as the mentor in a private window.
 
+### Built-in questions
+
+The first start adds 6 assessments and 6 practice questions (see `content.py`). Their starter
+code is the model answer, marked **Answer included** in the mentor views. To hide an answer
+from students:
+
+- Assessments: **Overview → Edit**, clear the starter code and save.
+- Practice questions: **Questions → Remove answer**.
+
 ## Tests
 
 ```bash

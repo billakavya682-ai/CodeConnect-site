@@ -14,10 +14,10 @@
       <tbody>
       {% for q in questions %}
         <tr>
-          <td><div class="cell-title">{{ q.title }}</div><div class="cell-sub">{{ q.description|truncate(120) }}</div></td>
+          <td><div class="cell-title">{{ q.title }}{% if q.starter.startswith('# Answer') %} <span class="label-tag warning">Answer included</span>{% endif %}</div><div class="cell-sub">{{ q.description|truncate(120) }}</div></td>
           <td>{% if q.assigned_to == 'all' %}<span class="label-tag primary">All students</span>{% else %}<span class="user-cell">{{ avatar(q.assigned_to, 'sm') }}{{ q.assigned_to|display_name }}</span>{% endif %}</td>
           <td class="muted small">{{ q.created }}</td>
-          <td class="actions-cell"><form method="post" action="{{ url_for('delete_practice_question', qid=q.id) }}" onsubmit="return confirm('Delete this practice question?')"><button class="btn btn-sm btn-danger" title="Delete">{{ icon('trash', 'i-sm') }}</button></form></td>
+          <td class="actions-cell">{% if q.starter %}<form method="post" action="{{ url_for('clear_practice_answer', qid=q.id) }}" onsubmit="return confirm('Remove the answer code from this question?')"><button class="btn btn-sm" title="Remove the starter / answer code">Remove answer</button></form>{% endif %}<form method="post" action="{{ url_for('delete_practice_question', qid=q.id) }}" onsubmit="return confirm('Delete this practice question?')"><button class="btn btn-sm btn-danger" title="Delete">{{ icon('trash', 'i-sm') }}</button></form></td>
         </tr>
       {% endfor %}
       </tbody>
