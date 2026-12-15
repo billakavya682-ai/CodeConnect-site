@@ -2,14 +2,14 @@
 services:
   - type: web
     name: codeconnect
-    runtime: python
+    # Docker runtime so the image includes gcc, Java and Node (C/Java/JavaScript runner).
+    runtime: docker
+    dockerfilePath: ./Dockerfile
     plan: free
-    buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn --worker-class gthread --workers 1 --threads 64 --timeout 60 --bind 0.0.0.0:$PORT app:app
     healthCheckPath: /healthz
     envVars:
-      - key: PYTHON_VERSION
-        value: 3.12.7
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata
       - key: APP_ENV
         value: production
       - key: CODECONNECT_SECRET
@@ -30,3 +30,13 @@ services:
         value: student123
       - key: ENABLE_CODE_RUNNER
         value: "1"
+      # Optional e-mail notifications. Fill these in on Render to send real mail;
+      # without them every message is still listed under Students > Email log.
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false

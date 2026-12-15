@@ -4,7 +4,19 @@
 {% block content %}
 <div class="page-header">
   <div><h1>Performance</h1><p>Assessment scores and practice activity for every student.</p></div>
-  <div class="actions"><a class="btn" href="{{ url_for('performance') }}">{{ icon('refresh', 'i-sm') }}Refresh</a></div>
+  <div class="actions">
+    {% if batches %}
+    <form method="get" class="inline-form">
+      <label for="batchFilter" class="sr-only">Batch</label>
+      <select id="batchFilter" name="batch" class="select-sm" onchange="this.form.submit()">
+        <option value="">All batches</option>
+        {% for b in batches %}<option value="{{ b.id }}" {{ 'selected' if batch == b.id|string }}>{{ b.name }}</option>{% endfor %}
+      </select>
+    </form>
+    {% endif %}
+    <a class="btn" href="{{ url_for('export_students_csv', batch=batch) }}">{{ icon('download', 'i-sm') }}Student report (Excel)</a>
+    <a class="btn" href="{{ url_for('export_submissions_csv') }}">{{ icon('download', 'i-sm') }}All submissions (Excel)</a>
+  </div>
 </div>
 
 <div class="layout-wide">
@@ -17,7 +29,7 @@
       {% for x in rows %}
         <tr>
           <td><span class="rank">{{ loop.index }}</span></td>
-          <td><a class="user-cell" href="{{ url_for('practice_room', username=x.username) }}">{{ avatar(x.username, 'sm') }}{{ x.username|display_name }}</a></td>
+          <td><a class="user-cell" href="{{ url_for('mentor_student_report', username=x.username) }}" title="Open report">{{ avatar(x.username, 'sm') }}{{ x.username|display_name }}</a></td>
           <td class="num">{{ x.attempts }}</td>
           <td class="num">{{ x.best }}</td>
           <td class="num"><b>{{ x.average|int }}</b></td>

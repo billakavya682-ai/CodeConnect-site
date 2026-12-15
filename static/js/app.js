@@ -13,6 +13,7 @@
   CC.$$ = $$;
   CC.csrf = $('meta[name="csrf-token"]')?.content || '';
   CC.me = document.body.dataset.user || '';
+  CC.langs = window.CC_LANGS || { python: { label: 'Python 3', mode: 'python', template: '' } };
   CC.avatarClass = function (username, role) {
     if (role === 'mentor') return 'av-mentor';
     let n = 0;
@@ -102,6 +103,8 @@
       cm = CodeMirror.fromTextArea(textarea, {
         mode: 'python', theme: 'cc', lineNumbers: true, indentUnit: 4, tabSize: 4,
         matchBrackets: true, autoCloseBrackets: true, styleActiveLine: true, extraKeys,
+        gutters: (opts && opts.gutters) || ['CodeMirror-linenumbers'],
+        readOnly: !!(opts && opts.readOnly),
       });
     } else {
       textarea.addEventListener('keydown', (e) => {
@@ -121,12 +124,15 @@
       const to = c.getCursor('to').line;
       const lines = [];
       for (let i = from; i <= to; i++) lines.push(c.getLine(i));
-      const commented = lines.filter((l) => l.trim()).every((l) => /^\s*#/.test(l));
+      const mark = c.getOption('mode') === 'python' ? '#' : '//';
+      const commented = lines.filter((l) => l.trim()).every((l) => l.trim().startsWith(mark));
       c.operation(() => {
         for (let i = from; i <= to; i++) {
           const line = c.getLine(i);
           if (!line.trim()) continue;
-          const next = commented ? line.replace(/^(\s*)# ?/, '$1') : line.replace(/^(\s*)/, '$1# ');
+          const indent = line.match(/^\s*/)[0];
+          const rest = line.slice(indent.length);
+          const next = commented ? indent + rest.slice(mark.length).replace(/^ /, '') : indent + mark + ' ' + rest;
           c.replaceRange(next, { line: i, ch: 0 }, { line: i, ch: line.length }, '+comment');
         }
       });
@@ -136,6 +142,7 @@
       cm,
       get: () => (cm ? cm.getValue() : textarea.value),
       set: (value) => (cm ? cm.setValue(value) : (textarea.value = value)),
+      setLanguage(lang) { if (cm) cm.setOption('mode', (CC.langs[lang] || { mode: 'python' }).mode); },
       /** Replace only the changed region so local cursors and selections are preserved. */
       patch(next) {
         const cur = api.get();

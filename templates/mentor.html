@@ -48,11 +48,12 @@
     <tbody>
     {% for a in assessments %}
       <tr>
-        <td>{% set d, t, body = a.description|task_meta %}<div class="cell-title">{{ a.title }}{% if d %} <span class="label-tag {{ {'Easy':'success','Medium':'warning','Hard':'danger'}.get(d,'') }}">{{ d }}</span> <span class="label-tag">{{ t }}</span>{% endif %}{% if (a.starter or '').startswith('# Answer') %} <span class="label-tag warning" title="The starter code is the model answer. Edit the assessment to clear it.">Answer included</span>{% endif %}</div><div class="cell-sub">{{ body|truncate(90) }}</div></td>
+        <td>{% set d, t, body = a.description|task_meta %}<div class="cell-title">{{ a.title }}{% if d %} <span class="label-tag {{ {'Easy':'success','Medium':'warning','Hard':'danger'}.get(d,'') }}">{{ d }}</span> <span class="label-tag">{{ t }}</span>{% endif %}{% if (a.starter or '').startswith('# Answer') %} <span class="label-tag warning" title="The starter code is the model answer. Edit the assessment to clear it.">Answer included</span>{% endif %}</div><div class="cell-sub">{{ body|truncate(90) }}</div><div class="cell-meta"><span>{{ icon('users', 'i-sm') }}{{ ('Batch: ' ~ batch_names.get(a.batch_id, '')) if a.batch_id else 'All students' }}</span>{% if a.due_at %}<span class="{{ 'text-danger' if a.id in closed }}">{{ icon('clock', 'i-sm') }}{{ 'Closed' if a.id in closed else 'Due' }} {{ a.due_at|due_label }}</span>{% endif %}{% if a.time_limit %}<span>{{ icon('alert', 'i-sm') }}{{ a.time_limit }} min</span>{% endif %}</div></td>
         <td><span class="label-tag {{ 'success' if a.status == 'Published' else '' }}">{{ a.status }}</span></td>
         <td class="num">{{ a.attempts }}</td>
         <td class="num">{{ (a.avg_score|int ~ '%') if a.avg_score is not none else '—' }}</td>
         <td class="actions-cell">
+          <a class="btn btn-sm" href="{{ url_for('similarity_report', aid=a.id) }}" title="Check submissions for copied code">{{ icon('shield', 'i-sm') }}Similarity</a>
           <a class="btn btn-sm" href="{{ url_for('assessment_form', aid=a.id) }}">{{ icon('edit', 'i-sm') }}Edit</a>
           <form method="post" action="{{ url_for('toggle', aid=a.id) }}"><button class="btn btn-sm">{{ 'Unpublish' if a.status == 'Published' else 'Publish' }}</button></form>
           <form method="post" action="{{ url_for('delete', aid=a.id) }}" onsubmit="return confirm('Delete this assessment? Existing submissions remain in the performance report.');"><button class="btn btn-sm btn-danger" title="Delete">{{ icon('trash', 'i-sm') }}</button></form>

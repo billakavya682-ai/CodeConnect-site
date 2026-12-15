@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Live view{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div><h1>Live view</h1><p>Every student's editor at a glance. Tiles update as students type; help requests are highlighted.</p></div>
+  <div class="actions">
+    <label class="checkbox small" style="margin:0"><input type="checkbox" id="onlineOnly"> Online only</label>
+    <a class="btn" href="{{ url_for('practice') }}">{{ icon('monitor', 'i-sm') }}Room list</a>
+  </div>
+</div>
+{% if tiles %}
+<div class="live-grid" id="liveGrid">
+  {% for t in tiles %}{% set r = t.room %}
+  <a class="panel live-tile {{ 'help' if r and r.help_requested }} {{ 'is-online' if t.username in online }}" href="{{ url_for('practice_room', username=t.username) }}"
+     data-user="{{ t.username }}" data-online-user="{{ t.username }}">
+    <div class="live-head">
+      <span class="avatar sm {{ t.username|avatar_class }} {{ 'online' if t.username in online }}">{{ t.username|initials }}</span>
+      <b>{{ t.username|display_name }}</b>
+      <span class="spacer"></span>
+      <span class="label-tag danger live-help" {{ '' if r and r.help_requested else 'hidden' }}>{{ icon('bell', 'i-sm') }}Help</span>
+      <span class="label-tag live-lang">{{ (lang_info.get(r.language if r and r.language else 'python') or lang_info['python']).label }}</span>
+    </div>
+    <pre class="live-code">{{ (r.code if r else '') or '# No code yet' }}</pre>
+    <div class="live-foot tiny muted"><span class="status-dot {{ 'online' if t.username in online }}"></span><span data-online-label="{{ t.username }}">{{ 'Online' if t.username in online else 'Offline' }}</span><span class="spacer"></span><span class="live-updated">{{ ('Updated ' ~ r.updated) if r and r.updated_by else 'Not edited yet' }}</span></div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel"><div class="empty-state">{{ icon('users') }}<strong>No students yet</strong>Add students to see their editors here.</div></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var langs = {{ lang_info|tojson }};
+  function tile(u) { return document.querySelector('.live-tile[data-user="' + u + '"]'); }
+  var onlineOnly = document.getElementById('onlineOnly');
+  function applyFilter() {
+    document.querySelectorAll('.live-tile').forEach(function (t) {
+      t.hidden = onlineOnly.checked && !t.classList.contains('is-online');
+    });
+  }
+  onlineOnly.addEventListener('change', applyFilter);
+  if (!CC.socket) return;
+  CC.socket.on('room_preview', function (d) {
+    var t = tile(d.username);
+    if (!t) return;
+    if (typeof d.code === 'string') {
+      t.querySelector('.live-code').textContent = d.code || '# No code yet';
+      t.querySelector('.live-updated').textContent = 'Updated ' + (d.updated || '').split(' ')[1];
+      t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash');
+    }
+    if (d.language && langs[d.language]) t.querySelector('.live-lang').textContent = langs[d.language].label;
+  });
+  CC.socket.on('help_update', function (d) {
+    var t = tile(d.username);
+    if (!t) return;
+    t.classList.toggle('help', d.active);
+    t.querySelector('.live-help').hidden = !d.active;
+  });
+  CC.socket.on('online_students', function (d) {
+    document.querySelectorAll('.live-tile').forEach(function (t) {
+      var on = d.online.indexOf(t.dataset.user) >= 0;
+      t.classList.toggle('is-online', on);
+      t.querySelector('.status-dot').classList.toggle('online', on);
+    });
+    applyFilter();
+  });
+})();
+</script>
+{% endblock %}

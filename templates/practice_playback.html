@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Playback · {{ username|display_name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="breadcrumb"><a href="{{ url_for('practice_room', username=username) }}">{{ username|display_name }}'s room</a><span>/</span><span>Playback</span></div>
+    <h1>Code playback</h1>
+    <p>Replay how the code in this practice room was written, step by step.</p>
+  </div>
+  <div class="actions"><a class="btn" href="{{ url_for('practice_room', username=username) }}">{{ icon('arrow-right', 'i-sm') }}Back to room</a></div>
+</div>
+<div class="panel">
+  <div class="panel-body">
+    <div class="playback-bar">
+      <button type="button" class="btn" id="firstBtn" title="First step">{{ icon('rewind', 'i-sm') }}<span class="sr-only">First</span></button>
+      <button type="button" class="btn btn-primary" id="playBtn">{{ icon('play', 'i-sm') }}<span>Play</span></button>
+      <label for="speed" class="sr-only">Speed</label>
+      <select id="speed" class="select-sm"><option value="1000">1×</option><option value="500" selected>2×</option><option value="200">5×</option><option value="100">10×</option></select>
+      <input type="range" id="slider" min="0" max="0" value="0" aria-label="Playback position">
+      <span class="small muted" id="position">0 / 0</span>
+    </div>
+    <div class="playback-meta small" id="meta">Loading history…</div>
+    <div class="editor">
+      <div class="editor-toolbar"><span class="editor-file">{{ icon('file', 'i-sm') }}{{ username }}/practice</span><span class="spacer"></span><span>Read only</span></div>
+      <textarea id="code" spellcheck="false"></textarea>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block vendor %}{% include "_codemirror.html" %}{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var ed = CC.editor(document.getElementById('code'), { readOnly: true });
+  ed.setLanguage({{ (room.language if room and room.language else 'python')|tojson }});
+  var frames = [], index = 0, timer = null;
+  var slider = document.getElementById('slider'), meta = document.getElementById('meta');
+  var playBtn = document.getElementById('playBtn');
+
+  function show(i) {
+    if (!frames.length) return;
+    index = Math.max(0, Math.min(frames.length - 1, i));
+    var f = frames[index];
+    ed.set(f.code);
+    slider.value = index;
+    document.getElementById('position').textContent = (index + 1) + ' / ' + frames.length;
+    meta.textContent = (f.name ? 'Edited by ' + f.name + ' · ' : '') + (f.at || '');
+  }
+  function stop() { clearInterval(timer); timer = null; playBtn.querySelector('span').textContent = 'Play'; }
+  function play() {
+    if (index >= frames.length - 1) show(0);
+    playBtn.querySelector('span').textContent = 'Pause';
+    timer = setInterval(function () { if (index >= frames.length - 1) stop(); else show(index + 1); },
+                        parseInt(document.getElementById('speed').value, 10));
+  }
+  playBtn.addEventListener('click', function () { timer ? stop() : play(); });
+  document.getElementById('firstBtn').addEventListener('click', function () { stop(); show(0); });
+  document.getElementById('speed').addEventListener('change', function () { if (timer) { stop(); play(); } });
+  slider.addEventListener('input', function () { stop(); show(parseInt(slider.value, 10)); });
+
+  fetch({{ url_for('practice_history_api', username=username)|tojson }}, { headers: { 'X-Requested-With': 'fetch' } })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      frames = d.frames || [];
+      slider.max = Math.max(0, frames.length - 1);
+      if (!frames.length) { meta.textContent = 'No history yet. Edits are recorded as the code changes.'; return; }
+      show(0);
+    })
+    .catch(function () { meta.textContent = 'Could not load the history.'; });
+})();
+</script>
+{% endblock %}

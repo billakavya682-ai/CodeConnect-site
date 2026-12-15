@@ -7,7 +7,7 @@
   <div>
     <div class="breadcrumb">{% if is_mentor %}<a href="{{ url_for('performance') }}">Performance</a>{% else %}<a href="{{ url_for('dashboard') }}">Dashboard</a>{% endif %}<span>/</span><span>Submission #{{ r.id }}</span></div>
     <h1>{{ r.title or 'Deleted assessment' }}</h1>
-    <p>Submitted by <span>{{ r.username|display_name }}</span> on {{ r.submitted }}</p>
+    <p>Submitted by <span>{{ r.username|display_name }}</span> on {{ r.submitted }} · {{ (lang_info.get(r.language or 'python') or {'label': (r.language or 'python')|capitalize}).label }}{% if r.duration %} · time taken {{ r.duration // 60 }} min {{ r.duration % 60 }} s{% endif %}</p>
   </div>
   <div class="actions">
     {% if is_mentor %}<a class="btn" href="{{ url_for('practice_room', username=r.username) }}">Open {{ r.username|display_name }}'s room</a>

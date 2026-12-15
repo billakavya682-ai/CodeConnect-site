@@ -17,7 +17,7 @@
   const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const timeOf = (stamp) => (stamp || '').split(' ')[1] || stamp;
 
-  const editor = CC.editor($('#practiceCode'), { keys: { 'Ctrl-Enter': runCode, 'Cmd-Enter': runCode } });
+  const editor = CC.editor($('#practiceCode'), { keys: { 'Ctrl-Enter': runCode, 'Cmd-Enter': runCode }, gutters: ['CodeMirror-linenumbers', 'cc-comments'] });
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveCode(); }
   });
@@ -224,13 +224,13 @@
     const btn = $('#runBtn');
     if (btn.disabled) return;
     if (!editor.get().trim()) {
-      output.innerHTML = '<span class="meta">Write some Python code first, then run it.</span>';
+      output.innerHTML = '<span class="meta">Write some code first, then run it.</span>';
       return;
     }
     btn.disabled = true;
     output.innerHTML = '<span class="meta">Running…</span>';
     try {
-      const d = await CC.postJSON(cfg.runUrl, { code: editor.get(), input: $('#practiceInput').value });
+      const d = await CC.postJSON(cfg.runUrl, { code: editor.get(), input: $('#practiceInput').value, language: lang });
       CC.renderOutput(output, d);
       const picker = $('#questionPicker');
       const expected = picker && picker.value ? picker.options[picker.selectedIndex].dataset.expected : '';
@@ -288,6 +288,7 @@
     const code = option.dataset.code || '';
     const current = editor.get().trim();
     if (!current || current === code.trim() || confirm('Replace the current code with the "' + option.textContent + '" example?')) {
+      ensurePython();
       editor.set(code);
       $('#practiceInput').value = option.dataset.input || '';
       scheduleSend(100);
@@ -306,6 +307,7 @@
     $('#questionCard').hidden = false;
     $('#practiceInput').value = option.dataset.input || '';
     if (option.dataset.code && (!editor.get().trim() || confirm('Replace the current code with the starter code for "' + option.dataset.title + '"?'))) {
+      ensurePython();
       editor.set(option.dataset.code);
       scheduleSend(100);
     }
@@ -336,6 +338,162 @@
   }
   helpBtn?.addEventListener('click', () => updateHelp(helpBtn.dataset.active === '1' ? 'resolve' : 'raise'));
   resolveBtn?.addEventListener('click', () => updateHelp('resolve'));
+
+
+  // ------------------------------------------------------------ language
+  const FILES = { python: 'practice.py', javascript: 'practice.js', c: 'practice.c', java: 'Main.java' };
+  const langSelect = $('#roomLanguage');
+  let lang = CC.langs[cfg.language] ? cfg.language : 'python';
+
+  function applyLanguage(next) {
+    lang = CC.langs[next] ? next : 'python';
+    editor.setLanguage(lang);
+    if (langSelect) langSelect.value = lang;
+    $('#fileName').textContent = FILES[lang];
+  }
+  function looksLikeTemplate(code) {
+    const c = code.trim();
+    return !c || Object.keys(CC.langs).some((k) => c === (CC.langs[k].template || '').trim()) || /^name = "CodeConnect"/.test(c);
+  }
+  applyLanguage(lang);
+  langSelect?.addEventListener('change', () => {
+    const next = langSelect.value;
+    if (!looksLikeTemplate(editor.get()) && !confirm('Switch to ' + CC.langs[next].label + '? Your current code will be replaced with a starter template.')) {
+      langSelect.value = lang;
+      return;
+    }
+    applyLanguage(next);
+    editor.set(CC.langs[next].template || '');
+    $('#practiceInput').value = 'Asha';
+    scheduleSend(50);
+    socket?.emit('practice_language', { username: ROOM, language: next });
+  });
+  socket?.on('practice_language', (d) => {
+    applyLanguage(d.language);
+    CC.toast('Language changed', (d.by === ROOM ? 'The student' : 'The mentor') + ' switched the room to ' + CC.langs[lang].label + '.', 'info');
+  });
+  CC.roomLanguage = () => lang;
+  function ensurePython() {
+    if (lang === 'python') return;
+    applyLanguage('python');
+    socket?.emit('practice_language', { username: ROOM, language: 'python' });
+  }
+
+  // ------------------------------------------------------------ line comments
+  const commentList = $('#commentList');
+  const commentForm = $('#commentForm');
+  const markers = {};
+
+  function showTab(id) {
+    CC.$$('.tabs button').forEach((t) => t.classList.toggle('active', t.dataset.tab === id));
+    CC.$$('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === id));
+  }
+  function updateCount() {
+    const open = CC.$$('.comment-item:not(.resolved)').length;
+    $('#commentCount').textContent = open || '';
+  }
+  function placeMarker(id, line, body) {
+    if (!editor.cm) return;
+    const el = document.createElement('span');
+    el.className = 'comment-marker';
+    el.title = 'Line ' + line + ': ' + body;
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      showTab('tabComments');
+      const item = commentList.querySelector('[data-comment="' + id + '"]');
+      item?.scrollIntoView({ block: 'nearest' });
+      item?.classList.add('flash');
+      setTimeout(() => item?.classList.remove('flash'), 1200);
+    });
+    const handle = editor.cm.getLineHandle(Math.min(line, editor.cm.lineCount()) - 1);
+    if (handle) { editor.cm.setGutterMarker(handle, 'cc-comments', el); markers[id] = handle; }
+  }
+  function removeMarker(id) {
+    if (editor.cm && markers[id]) editor.cm.setGutterMarker(markers[id], 'cc-comments', null);
+    delete markers[id];
+  }
+  function renderComment(c) {
+    $('#commentsEmpty')?.remove();
+    const item = document.createElement('div');
+    item.className = 'comment-item' + (c.resolved ? ' resolved' : '');
+    item.dataset.comment = c.id;
+    const head = document.createElement('div');
+    head.className = 'comment-head';
+    const tag = document.createElement('span'); tag.className = 'label-tag'; tag.textContent = 'Line ' + c.line;
+    const who = document.createElement('b'); who.textContent = c.name || c.author;
+    const when = document.createElement('span'); when.className = 'tiny muted'; when.textContent = c.created;
+    const gap = document.createElement('span'); gap.className = 'spacer';
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn btn-sm'; btn.dataset.resolve = c.id; btn.textContent = 'Resolve';
+    head.append(tag, who, when, gap, btn);
+    item.appendChild(head);
+    if (c.line_text) { const pre = document.createElement('pre'); pre.className = 'comment-code'; pre.textContent = c.line_text; item.appendChild(pre); }
+    const body = document.createElement('div'); body.className = 'comment-body'; body.textContent = c.body;
+    item.appendChild(body);
+    commentList.prepend(item);
+    placeMarker(c.id, c.line, c.body);
+    updateCount();
+  }
+  function markResolved(id) {
+    const item = commentList.querySelector('[data-comment="' + id + '"]');
+    if (item && !item.classList.contains('resolved')) {
+      item.classList.add('resolved');
+      const btn = item.querySelector('[data-resolve]');
+      if (btn) { const done = document.createElement('span'); done.className = 'label-tag success'; done.textContent = 'Resolved'; btn.replaceWith(done); }
+    }
+    removeMarker(id);
+    updateCount();
+  }
+
+  CC.$$('.comment-item').forEach((item) => {
+    if (item.dataset.resolved === '0') placeMarker(item.dataset.comment, parseInt(item.dataset.line, 10), item.dataset.body);
+  });
+  commentList.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-resolve]');
+    if (!btn) return;
+    btn.disabled = true;
+    try {
+      await CC.postJSON(cfg.commentUrl + '/' + btn.dataset.resolve + '/resolve', {});
+      markResolved(btn.dataset.resolve);
+    } catch (err) { btn.disabled = false; CC.toast('Could not resolve', err.message, 'error'); }
+  });
+  socket?.on('line_comment', (c) => {
+    if (!commentList.querySelector('[data-comment="' + c.id + '"]')) renderComment(c);
+    if (!isMentor) CC.toast('New comment on line ' + c.line, c.body, 'info');
+  });
+  socket?.on('line_comment_resolved', (d) => markResolved(d.id));
+
+  if (isMentor && commentForm) {
+    const lineInput = $('#commentLine');
+    const lineText = $('#commentLineText');
+    const syncLineText = () => {
+      const n = parseInt(lineInput.value, 10);
+      lineText.textContent = editor.cm && n >= 1 && n <= editor.cm.lineCount() ? editor.cm.getLine(n - 1).trim().slice(0, 80) : '';
+    };
+    lineInput.addEventListener('input', syncLineText);
+    editor.cm?.on('gutterClick', (cm, line) => {
+      showTab('tabComments');
+      lineInput.value = line + 1;
+      syncLineText();
+      $('#commentBody').focus();
+    });
+    syncLineText();
+    commentForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const line = parseInt(lineInput.value, 10);
+      const body = $('#commentBody').value.trim();
+      if (!body || !line) return;
+      const btn = commentForm.querySelector('button');
+      btn.disabled = true;
+      try {
+        const d = await CC.postJSON(cfg.commentUrl, { line, body, line_text: lineText.textContent });
+        if (d.ok) {
+          if (!commentList.querySelector('[data-comment="' + d.comment.id + '"]')) renderComment(d.comment);
+          $('#commentBody').value = '';
+        } else CC.toast('Comment not saved', d.error || '', 'error');
+      } catch (err) { CC.toast('Comment not saved', err.message, 'error'); }
+      finally { btn.disabled = false; }
+    });
+  }
 
   // ------------------------------------------------------------ tabs
   CC.$$('.tabs button').forEach((tab) => tab.addEventListener('click', () => {

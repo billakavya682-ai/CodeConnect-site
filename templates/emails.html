@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Email log{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="breadcrumb"><a href="{{ url_for('manage_students') }}">Students</a><span>/</span><span>Email log</span></div>
+    <h1>Email log</h1>
+    <p>Notifications sent for new assessments, mentor feedback, new accounts and password resets.</p>
+  </div>
+</div>
+{% if smtp %}
+<div class="alert alert-success">{{ icon('check-circle') }}<span>Email delivery is configured. Messages are sent through your SMTP server.</span></div>
+{% else %}
+<div class="alert alert-warning">{{ icon('alert') }}<span>Email delivery is not configured, so messages are recorded here but not sent. Set <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code> and <code>SMTP_FROM</code> to send real emails.</span></div>
+{% endif %}
+<div class="panel section">
+  <div class="panel-header"><h2>Recent emails</h2><span class="muted small">{{ rows|length }} shown</span></div>
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Sent</th><th>To</th><th>Subject</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for e in rows %}
+      <tr>
+        <td class="small muted" style="white-space:nowrap">{{ e.created }}</td>
+        <td class="small">{{ e.recipient }}</td>
+        <td><details><summary class="cell-title">{{ e.subject }}</summary><pre class="block" style="margin-top:8px;white-space:pre-wrap">{{ e.body }}</pre></details></td>
+        <td>{% if e.status == 'sent' %}<span class="label-tag success">Sent</span>{% elif e.status.startswith('failed') %}<span class="label-tag danger" title="{{ e.status }}">Failed</span>{% elif e.status == 'queued' %}<span class="label-tag warning">Sending</span>{% else %}<span class="label-tag" title="{{ e.status }}">Logged only</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty-state">{{ icon('mail') }}<strong>No emails yet</strong>Emails are recorded when students with an email address receive a notification.</div>
+  {% endif %}
+</div>
+{% endblock %}

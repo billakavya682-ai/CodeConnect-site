@@ -1,6 +1,9 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/codemirror/codemirror.min.css') }}">
 <script src="{{ url_for('static', filename='vendor/codemirror/codemirror.min.js') }}"></script>
 <script src="{{ url_for('static', filename='vendor/codemirror/python.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/codemirror/javascript.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/codemirror/clike.min.js') }}"></script>
 <script src="{{ url_for('static', filename='vendor/codemirror/matchbrackets.min.js') }}"></script>
 <script src="{{ url_for('static', filename='vendor/codemirror/closebrackets.min.js') }}"></script>
 <script src="{{ url_for('static', filename='vendor/codemirror/active-line.min.js') }}"></script>
+<script>window.CC_LANGS = {{ lang_info|tojson }};</script>

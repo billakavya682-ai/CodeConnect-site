@@ -4,7 +4,7 @@
 {% block content %}
 <div class="page-header">
   <div><h1>Dashboard</h1><p>Your assessments, results and practice activity.</p></div>
-  <div class="actions"><a class="btn btn-primary" href="{{ url_for('practice') }}">{{ icon('monitor') }}Open practice room</a></div>
+  <div class="actions"><a class="btn" href="{{ url_for('my_report') }}">{{ icon('file') }}My report</a><a class="btn btn-primary" href="{{ url_for('practice') }}">{{ icon('monitor') }}Open practice room</a></div>
 </div>
 
 {% if room and room.mentor_note %}
@@ -21,6 +21,18 @@
   <div class="panel metric"><div class="metric-label">{{ icon('file', 'i-sm') }}Practice questions</div><div class="metric-value">{{ question_count }}</div></div>
 </div>
 
+<div class="panel section" id="badges">
+  <div class="panel-header"><h2>Badges</h2><span class="muted small">{{ earned|length }} of {{ badges|length }} earned · <a href="{{ url_for('leaderboard') }}">View leaderboard</a></span></div>
+  <div class="badge-grid">
+    {% for key, name, desc, ic in badges %}
+    <div class="badge-card {{ 'earned' if key in earned else 'locked' }}" title="{{ desc }}">
+      <span class="badge-icon">{{ icon(ic) }}</span>
+      <div><b>{{ name }}</b><div class="tiny muted">{{ desc }}</div></div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
 <div class="panel section" id="assessments">
   <div class="panel-header"><h2>Assessments</h2><span class="muted small">Graded against hidden test cases. You can resubmit to improve your score.</span></div>
   {% if assessments %}
@@ -29,10 +41,10 @@
     <tbody>
     {% for a in assessments %}{% set b = best.get(a.id) %}
       <tr>
-        <td>{% set d, t, body = a.description|task_meta %}<div class="cell-title">{{ a.title }}{% if d %} <span class="label-tag {{ {'Easy':'success','Medium':'warning','Hard':'danger'}.get(d,'') }}">{{ d }}</span> <span class="label-tag">{{ t }}</span>{% endif %}</div><div class="cell-sub">{{ body|truncate(110) }}</div></td>
+        <td>{% set d, t, body = a.description|task_meta %}<div class="cell-title">{{ a.title }}{% if d %} <span class="label-tag {{ {'Easy':'success','Medium':'warning','Hard':'danger'}.get(d,'') }}">{{ d }}</span> <span class="label-tag">{{ t }}</span>{% endif %}</div><div class="cell-sub">{{ body|truncate(110) }}</div>{% if a.due_at or a.time_limit %}<div class="cell-meta">{% if a.due_at %}<span class="{{ 'text-danger' if a.id in closed }}">{{ icon('clock', 'i-sm') }}{{ 'Closed' if a.id in closed else 'Due' }} {{ a.due_at|due_label }}</span>{% endif %}{% if a.time_limit %}<span>{{ icon('alert', 'i-sm') }}{{ a.time_limit }} min time limit</span>{% endif %}</div>{% endif %}</td>
         <td>{% if b is not none %}<div class="small" style="margin-bottom:4px">{{ b }}%</div><div class="meter {{ meter_class(b) }}"><span style="width:{{ b }}%"></span></div>{% else %}<span class="muted small">Not attempted</span>{% endif %}</td>
-        <td>{% if b == 100 %}<span class="label-tag success">Solved</span>{% elif b is not none %}<span class="label-tag warning">In progress</span>{% else %}<span class="label-tag">Not started</span>{% endif %}</td>
-        <td class="actions-cell"><a class="btn btn-sm {{ 'btn-primary' if b is none }}" href="{{ url_for('editor', aid=a.id) }}">{{ 'Retry' if b is not none else 'Start' }}</a></td>
+        <td>{% if b == 100 %}<span class="label-tag success">Solved</span>{% elif a.id in closed %}<span class="label-tag danger">Closed</span>{% elif b is not none %}<span class="label-tag warning">In progress</span>{% else %}<span class="label-tag">Not started</span>{% endif %}</td>
+        <td class="actions-cell">{% if a.id in closed %}<span class="muted small">Closed</span>{% else %}<a class="btn btn-sm {{ 'btn-primary' if b is none }}" href="{{ url_for('editor', aid=a.id) }}">{{ 'Retry' if b is not none else 'Start' }}</a>{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>

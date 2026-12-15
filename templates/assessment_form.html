@@ -40,6 +40,23 @@
         <option value="Published" {% if not v or v.status == 'Published' %}selected{% endif %}>Published — visible to students</option>
         <option value="Draft" {% if v and v.status == 'Draft' %}selected{% endif %}>Draft — hidden from students</option>
       </select>
+      <label for="batch_id">Assign to</label>
+      {% set chosen = (v.batch_id if v and v.batch_id is not none else '')|string %}
+      <select id="batch_id" name="batch_id">
+        <option value="">All students</option>
+        {% for b in batches %}<option value="{{ b.id }}" {{ 'selected' if chosen == b.id|string }}>Batch: {{ b.name }} ({{ b.members }})</option>{% endfor %}
+      </select>
+      <div class="form-row">
+        <div>
+          <label for="due_at">Due date <span class="label-hint">(optional)</span></label>
+          <input id="due_at" name="due_at" type="datetime-local" value="{{ v.due_at if v and v.due_at else '' }}">
+        </div>
+        <div>
+          <label for="time_limit">Time limit <span class="label-hint">(minutes, 0 = none)</span></label>
+          <input id="time_limit" name="time_limit" type="number" min="0" max="600" value="{{ v.time_limit if v and v.time_limit else 0 }}">
+        </div>
+      </div>
+      <div class="form-hint">After the due date the assessment closes. With a time limit, each attempt is timed and submitted automatically when the time runs out.</div>
       <div class="form-actions">
         <button type="submit" class="btn btn-primary">{{ 'Save changes' if a else 'Create assessment' }}</button>
         <a class="btn" href="{{ url_for('mentor') }}">Cancel</a>

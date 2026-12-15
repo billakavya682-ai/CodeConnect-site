@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, avatar %}
+{% block title %}Leaderboard{% endblock %}
+{% block content %}
+{% set badge_map = {} %}{% for key, name, desc, ic in badges %}{% set _ = badge_map.update({key: (name, desc, ic)}) %}{% endfor %}
+<div class="page-header">
+  <div>
+    <h1>Leaderboard</h1>
+    <p>Points are the sum of each student's best score on every assessment.{% if session.get('role') == 'student' and batch %} Showing {{ batch_names.get(batch|int) }}.{% endif %}</p>
+  </div>
+  {% if session.get('role') == 'mentor' and batches %}
+  <div class="actions">
+    <form method="get" class="inline-form">
+      <label for="batchFilter" class="sr-only">Batch</label>
+      <select id="batchFilter" name="batch" class="select-sm" onchange="this.form.submit()">
+        <option value="">All batches</option>
+        {% for b in batches %}<option value="{{ b.id }}" {{ 'selected' if batch == b.id|string }}>{{ b.name }}</option>{% endfor %}
+      </select>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+{% if rows %}
+<div class="podium">
+  {% for r in rows[:3] %}
+  <div class="panel podium-card place-{{ loop.index }} {{ 'me' if r.username == session.get('username') }}">
+    <span class="podium-rank">#{{ r.rank }}</span>
+    <span class="avatar lg {{ r.username|avatar_class }}">{{ r.username|initials }}</span>
+    <b>{{ r.username|display_name }}</b>
+    <span class="podium-points">{{ r.points }} pts</span>
+    <span class="tiny muted">{{ r.solved }} solved · {{ r.badges|length }} badge{{ 's' if r.badges|length != 1 }}</span>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="panel section">
+  <div class="panel-header"><h2>Rankings</h2><span class="muted small">{{ rows|length }} students</span></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>Student</th><th class="num">Points</th><th class="num">Solved</th><th class="num">Practice runs</th><th>Badges</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr class="{{ 'row-highlight' if r.username == session.get('username') }}">
+        <td><span class="rank">{{ r.rank }}</span></td>
+        <td><span class="user-cell">{{ avatar(r.username, 'sm') }}{{ r.username|display_name }}{% if r.username == session.get('username') %} <span class="label-tag primary">You</span>{% endif %}</span></td>
+        <td class="num"><b>{{ r.points }}</b></td>
+        <td class="num">{{ r.solved }}</td>
+        <td class="num">{{ r.runs }}</td>
+        <td><span class="badge-row">{% for key, name, desc, ic in badges %}{% if key in r.badges %}<span class="badge-mini" title="{{ name }}: {{ desc }}">{{ icon(ic, 'i-sm') }}</span>{% endif %}{% endfor %}{% if not r.badges %}<span class="muted small">—</span>{% endif %}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% else %}
+<div class="panel"><div class="empty-state">{{ icon('target') }}<strong>No students yet</strong>The leaderboard fills in as students submit assessments.</div></div>
+{% endif %}
+
+<div class="panel section">
+  <div class="panel-header"><h2>How to earn badges</h2></div>
+  <div class="badge-grid">
+    {% for key, name, desc, ic in badges %}
+    <div class="badge-card earned"><span class="badge-icon">{{ icon(ic) }}</span><div><b>{{ name }}</b><div class="tiny muted">{{ desc }}</div></div></div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

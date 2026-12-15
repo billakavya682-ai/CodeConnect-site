@@ -7,18 +7,33 @@
   <div>
     <div class="breadcrumb"><a href="{{ url_for('dashboard') }}">Dashboard</a><span>/</span><span>Assessment</span></div>
     <h1>{{ a.title }}</h1>
+    {% if a.due_at %}<p>Due {{ a.due_at|due_label }}</p>{% endif %}
   </div>
   <div class="actions">
     <span class="label-tag">{{ total }} test case{{ 's' if total != 1 }}</span>
     {% if best is not none %}<span class="label-tag {{ 'success' if best == 100 else 'warning' }}">Best score {{ best }}%</span>{% endif %}
+    {% if remaining is not none %}
+    <span class="label-tag timer-tag" id="timerTag" title="Time left for this attempt">{{ icon('clock', 'i-sm') }}<span id="timer">--:--</span>&nbsp;left</span>
+    {% else %}
     <span class="label-tag" title="Time spent on this attempt">{{ icon('clock', 'i-sm') }}<span id="timer">00:00</span></span>
+    {% endif %}
   </div>
 </div>
+{% if remaining is not none %}
+<div class="alert alert-warning">{{ icon('clock') }}<span>This is a timed assessment ({{ a.time_limit }} minutes). Your code is submitted automatically when the timer reaches zero.</span></div>
+{% endif %}
 <div class="layout-main">
   <div class="panel">
     <div class="panel-body">
       <div class="editor">
-        <div class="editor-toolbar"><span class="editor-file">{{ icon('file', 'i-sm') }}solution.py</span><span class="spacer"></span><span>Python 3</span></div>
+        <div class="editor-toolbar">
+          <span class="editor-file">{{ icon('file', 'i-sm') }}<span id="fileName">main.py</span></span>
+          <span class="spacer"></span>
+          {% if languages|length > 1 %}
+          <label for="language" class="sr-only">Language</label>
+          <select id="language" class="select-sm">{% for key, label in languages %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+          {% else %}<span>Python 3</span>{% endif %}
+        </div>
         <textarea id="code" spellcheck="false" autocomplete="off">{{ a.starter }}</textarea>
       </div>
       <label for="input">Standard input</label>
@@ -32,7 +47,9 @@
       </div>
       <div class="label" style="margin-top:0">Output</div>
       <div class="console" id="output"><span class="meta">Run your code to see output.</span></div>
-      <form id="sf" method="post" action="{{ url_for('submit', aid=a.id) }}" hidden><textarea name="code" id="submitted"></textarea></form>
+      <form id="sf" method="post" action="{{ url_for('submit', aid=a.id) }}" hidden>
+        <textarea name="code" id="submitted"></textarea><input type="hidden" name="language" id="submittedLanguage" value="python">
+      </form>
     </div>
   </div>
   <div class="stack">
@@ -56,29 +73,76 @@
 <script>
 (function () {
   var runUrl = {{ url_for('run_api')|tojson }};
+  var starter = {{ (a.starter or '')|tojson }};
+  var remaining = {{ remaining|tojson }};
+  var elapsed = {{ elapsed|tojson }};
   var draftKey = 'cc-draft-{{ session.get("username") }}-{{ a.id }}';
+  var files = { python: 'main.py', javascript: 'main.js', c: 'main.c', java: 'Main.java' };
   var out = document.getElementById('output');
+  var langSelect = document.getElementById('language');
+  var lang = 'python';
+  var submitted = false;
   var ed = CC.editor(document.getElementById('code'), { keys: { 'Ctrl-Enter': function () { run(false); }, 'Cmd-Enter': function () { run(false); } } });
-  try { var d = localStorage.getItem(draftKey); if (d && d.trim()) ed.set(d); } catch (e) {}
-  ed.onChange(function () { try { localStorage.setItem(draftKey, ed.get()); } catch (e) {} });
 
-  var start = Date.now();
-  setInterval(function () {
-    var s = Math.floor((Date.now() - start) / 1000);
-    document.getElementById('timer').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
-  }, 1000);
+  function templateFor(l) { return l === 'python' ? starter : ((CC.langs[l] || {}).template || ''); }
+  function isTemplate(code) {
+    var c = code.trim();
+    if (!c || c === starter.trim()) return true;
+    return Object.keys(CC.langs).some(function (k) { return c === (CC.langs[k].template || '').trim(); });
+  }
+  function setLanguage(l, code) {
+    lang = CC.langs[l] ? l : 'python';
+    if (langSelect) langSelect.value = lang;
+    ed.setLanguage(lang);
+    document.getElementById('fileName').textContent = files[lang];
+    if (code !== undefined) ed.set(code);
+  }
+  function saveDraft() { try { localStorage.setItem(draftKey, JSON.stringify({ lang: lang, code: ed.get() })); } catch (e) {} }
+
+  try {
+    var raw = localStorage.getItem(draftKey);
+    if (raw) {
+      var draft = raw.charAt(0) === '{' ? JSON.parse(raw) : { lang: 'python', code: raw };
+      if (draft.code && draft.code.trim()) setLanguage(draft.lang, draft.code);
+    }
+  } catch (e) {}
+  ed.onChange(saveDraft);
+  if (langSelect) langSelect.addEventListener('change', function () {
+    var next = langSelect.value;
+    var replace = isTemplate(ed.get()) || confirm('Switch to ' + CC.langs[next].label + ' and replace your code with a starter template?');
+    if (!replace) { langSelect.value = lang; return; }
+    setLanguage(next, templateFor(next));
+    saveDraft();
+  });
+
+  function fmt(s) { return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+  var startedAt = Date.now();
+  var warned5 = false, warned1 = false;
+  function tick() {
+    var passed = Math.floor((Date.now() - startedAt) / 1000);
+    if (remaining === null) { document.getElementById('timer').textContent = fmt(elapsed + passed); return; }
+    var left = Math.max(0, remaining - passed);
+    document.getElementById('timer').textContent = fmt(left);
+    var tag = document.getElementById('timerTag');
+    if (left <= 300 && !warned5 && remaining > 300) { warned5 = true; CC.toast('5 minutes left', 'Check your code and submit before the time runs out.', 'warning'); }
+    if (left <= 60) { tag.classList.remove('warning'); tag.classList.add('danger'); if (!warned1 && remaining > 60) { warned1 = true; CC.toast('1 minute left', 'Your code will be submitted automatically.', 'warning'); } }
+    else if (left <= 300) tag.classList.add('warning');
+    if (left === 0) { clearInterval(timer); submitNow(true); }
+  }
+  var timer = setInterval(tick, 1000);
+  tick();
 
   function norm(s) { return (s || '').trim().split('\n').map(function (l) { return l.replace(/\s+$/, ''); }).join('\n'); }
 
   async function run(check) {
     var btn = document.getElementById(check ? 'checkBtn' : 'runBtn');
     if (btn.disabled) return;
-    if (!ed.get().trim()) { out.innerHTML = '<span class="meta">Write some Python code first, then run it.</span>'; return; }
+    if (!ed.get().trim()) { out.innerHTML = '<span class="meta">Write some code first, then run it.</span>'; return; }
     btn.disabled = true;
     out.innerHTML = '<span class="meta">Running…</span>';
     if (check) document.getElementById('input').value = document.getElementById('sampleIn').textContent;
     try {
-      var res = await CC.postJSON(runUrl, { code: ed.get(), input: document.getElementById('input').value });
+      var res = await CC.postJSON(runUrl, { code: ed.get(), input: document.getElementById('input').value, language: lang });
       CC.renderOutput(out, res);
       if (check) {
         var exp = document.getElementById('expectedOut').textContent;
@@ -91,17 +155,26 @@
     } catch (e) { out.textContent = 'Request failed: ' + e.message; }
     finally { btn.disabled = false; }
   }
+
+  function submitNow(auto) {
+    if (submitted) return;
+    var code = ed.get();
+    if (!code.trim()) {
+      out.textContent = auto ? 'Time is up. No code was written, so nothing was submitted.' : 'Write some code before submitting.';
+      return;
+    }
+    if (!auto && !confirm('Submit this solution for grading against all test cases?')) return;
+    submitted = true;
+    document.getElementById('submitted').value = code;
+    document.getElementById('submittedLanguage').value = lang;
+    try { localStorage.removeItem(draftKey); } catch (e) {}
+    var b = document.getElementById('submitBtn'); b.disabled = true; b.textContent = auto ? 'Time is up — submitting…' : 'Grading…';
+    document.getElementById('sf').submit();
+  }
+
   document.getElementById('runBtn').addEventListener('click', function () { run(false); });
   document.getElementById('checkBtn').addEventListener('click', function () { run(true); });
-  document.getElementById('submitBtn').addEventListener('click', function () {
-    var code = ed.get();
-    if (!code.trim()) { out.textContent = 'Write some code before submitting.'; return; }
-    if (!confirm('Submit this solution for grading against all test cases?')) return;
-    document.getElementById('submitted').value = code;
-    try { localStorage.removeItem(draftKey); } catch (e) {}
-    var b = document.getElementById('submitBtn'); b.disabled = true; b.textContent = 'Grading…';
-    document.getElementById('sf').submit();
-  });
+  document.getElementById('submitBtn').addEventListener('click', function () { submitNow(false); });
 })();
 </script>
 {% endblock %}

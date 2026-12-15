@@ -8,7 +8,9 @@
      data-run-url="{{ url_for('practice_run', username=room.username) }}"
      data-chat-url="{{ url_for('send_practice_message', username=room.username) }}"
      data-chat-api="{{ url_for('practice_chat_api', username=room.username) }}"
-     data-help-url="{{ url_for('practice_help', username=room.username) }}"></div>
+     data-help-url="{{ url_for('practice_help', username=room.username) }}"
+     data-comment-url="{{ url_for('add_line_comment', username=room.username) }}"
+     data-language="{{ room_language }}"></div>
 
 <div class="page-header">
   <div class="room-header" style="width:100%">
@@ -21,6 +23,7 @@
       <span class="connection" id="connection"><span class="status-dot" id="connDot"></span><span id="liveText">Connecting…</span></span>
       <div class="presence-avatars" id="presence"></div>
     </div>
+    <a class="btn" href="{{ url_for('practice_playback', username=room.username) }}" title="Replay how the code was written">{{ icon('rewind', 'i-sm') }}Playback</a>
     {% if is_mentor %}
       <button type="button" class="btn btn-success" id="resolveBtn" {% if not room.help_requested %}hidden{% endif %}>{{ icon('check', 'i-sm') }}Mark help request resolved</button>
     {% else %}
@@ -67,22 +70,26 @@
 
       <div class="editor">
         <div class="editor-toolbar">
-          <span class="editor-file">{{ icon('file', 'i-sm') }}{{ room.username }}/practice.py</span>
+          <span class="editor-file">{{ icon('file', 'i-sm') }}{{ room.username }}/<span id="fileName">practice.py</span></span>
           <span class="spacer"></span>
+          {% if languages|length > 1 %}
+          <label for="roomLanguage" class="sr-only">Language</label>
+          <select id="roomLanguage" class="select-sm">{% for key, label in languages %}<option value="{{ key }}" {{ 'selected' if key == room_language }}>{{ label }}</option>{% endfor %}</select>
+          {% endif %}
           <span class="sync-state" id="syncStatus">{{ ('Last saved by ' ~ room.updated_by) if room.updated_by else 'Not saved yet' }}</span>
         </div>
-        <label for="practiceCode" class="sr-only">Python code</label>
+        <label for="practiceCode" class="sr-only">Code</label>
         <textarea id="practiceCode" spellcheck="false">{{ room.code }}</textarea>
       </div>
       <form method="post" action="{{ url_for('save_room_code', username=room.username) }}" id="saveForm" hidden><input type="hidden" name="code"></form>
 
       <label for="practiceInput">Standard input</label>
-      <textarea id="practiceInput" rows="2" class="code-input" style="min-height:56px" placeholder="Values read by input()"></textarea>
+      <textarea id="practiceInput" rows="2" class="code-input" style="min-height:56px" placeholder="Values your program reads from standard input"></textarea>
       <div class="toolbar">
         <button type="button" class="btn btn-primary" id="runBtn">{{ icon('play', 'i-sm') }}<span>Run</span></button>
         <button type="button" class="btn" id="saveBtn">{{ icon('save', 'i-sm') }}<span>Save</span></button>
         <span class="spacer"></span>
-        <span class="tiny muted"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> run &nbsp; <kbd>Ctrl</kbd> + <kbd>S</kbd> save</span>
+        <span class="tiny muted">{% if is_mentor %}Click a line number to comment &nbsp; {% endif %}<kbd>Ctrl</kbd> + <kbd>Enter</kbd> run &nbsp; <kbd>Ctrl</kbd> + <kbd>S</kbd> save</span>
       </div>
       <div class="label" style="margin-top:0">Output <span class="label-hint">— visible to everyone in the room</span></div>
       <div class="console" id="practiceOutput"><span class="meta">Run the code to see output.</span></div>
@@ -93,6 +100,7 @@
     <div class="tabs" role="tablist">
       <button type="button" class="active" data-tab="tabChat">Chat</button>
       <button type="button" data-tab="tabRuns">Run history</button>
+      <button type="button" data-tab="tabComments">Comments <span class="tab-count" id="commentCount">{{ comments|rejectattr('resolved')|list|length or '' }}</span></button>
       {% if is_mentor %}<button type="button" data-tab="tabNote">Feedback</button>{% endif %}
     </div>
     <div class="tab-panel active" id="tabChat">
@@ -120,6 +128,29 @@
       {% else %}
         <div class="empty-state" id="runsEmpty">{{ icon('terminal') }}<strong>No runs yet</strong></div>
       {% endfor %}
+      </div>
+    </div>
+    <div class="tab-panel" id="tabComments">
+      {% if is_mentor %}
+      <form class="panel-body comment-form" id="commentForm" style="padding-top:0">
+        <label for="commentLine">Comment on line</label>
+        <div class="comment-line-row"><input id="commentLine" type="number" min="1" value="1" required><span class="mono small muted" id="commentLineText"></span></div>
+        <label for="commentBody" class="sr-only">Comment</label>
+        <textarea id="commentBody" rows="3" maxlength="1000" required placeholder="Explain what to change on this line"></textarea>
+        <div class="form-actions"><button class="btn btn-primary">Add comment</button></div>
+      </form>
+      {% endif %}
+      <div id="commentList">
+        {% for c in comments %}
+        <div class="comment-item {{ 'resolved' if c.resolved }}" data-comment="{{ c.id }}" data-line="{{ c.line }}" data-body="{{ c.body }}" data-resolved="{{ c.resolved }}">
+          <div class="comment-head"><span class="label-tag">Line {{ c.line }}</span><b>{{ c.author|display_name }}</b><span class="tiny muted">{{ c.created }}</span><span class="spacer"></span>
+            {% if c.resolved %}<span class="label-tag success">Resolved</span>{% else %}<button type="button" class="btn btn-sm" data-resolve="{{ c.id }}">Resolve</button>{% endif %}</div>
+          {% if c.line_text %}<pre class="comment-code">{{ c.line_text }}</pre>{% endif %}
+          <div class="comment-body">{{ c.body }}</div>
+        </div>
+        {% else %}
+        <div class="empty-state" id="commentsEmpty">{{ icon('message') }}<strong>No comments</strong>{{ 'Click a line number in the editor to leave a comment on that line.' if is_mentor else 'Your mentor can comment on specific lines of your code.' }}</div>
+        {% endfor %}
       </div>
     </div>
     {% if is_mentor %}

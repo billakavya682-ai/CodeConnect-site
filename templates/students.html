@@ -3,24 +3,37 @@
 {% block title %}Students{% endblock %}
 {% block content %}
 <div class="page-header">
-  <div><h1>Students</h1><p>Create accounts, reset passwords and control who can access the platform.</p></div>
+  <div><h1>Students</h1><p>Create accounts, organise batches, reset passwords and control who can access the platform.</p></div>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('email_log') }}">{{ icon('mail', 'i-sm') }}Email log</a>
+    <a class="btn" href="{{ url_for('export_students_csv') }}">{{ icon('download', 'i-sm') }}Export (Excel)</a>
+  </div>
 </div>
 <div class="layout-main">
   <div class="panel">
     <div class="panel-header"><h2>All students</h2><span class="muted small">{{ rows|selectattr('active')|list|length }} active · {{ rows|length }} total</span></div>
     {% if rows %}
     <div class="table-wrap"><table>
-      <thead><tr><th>Student</th><th>Email</th><th>Status</th><th class="num">Attempts</th><th class="num">Average</th><th>Last sign-in</th><th></th></tr></thead>
+      <thead><tr><th>Student</th><th>Batch</th><th>Status</th><th class="num">Attempts</th><th class="num">Average</th><th>Last sign-in</th><th></th></tr></thead>
       <tbody>
       {% for u in rows %}
         <tr class="{{ 'row-muted' if not u.active }}">
           <td><span class="user-cell"><span class="avatar sm {{ u.username|avatar_class }} {{ 'online' if u.username in online }}">{{ u.username|initials }}</span><span><b>{{ u.full_name }}</b><div class="cell-sub">@{{ u.username }}</div></span></span></td>
-          <td class="small">{{ u.email or '—' }}</td>
+          <td>
+            <form method="post" action="{{ url_for('set_student_batch', username=u.username) }}">
+              <label for="batch-{{ u.username }}" class="sr-only">Batch for {{ u.full_name }}</label>
+              <select id="batch-{{ u.username }}" name="batch_id" class="select-sm" onchange="this.form.submit()">
+                <option value="">No batch</option>
+                {% for b in batches %}<option value="{{ b.id }}" {{ 'selected' if u.batch_id == b.id }}>{{ b.name }}</option>{% endfor %}
+              </select>
+            </form>
+          </td>
           <td>{% if u.active %}<span class="label-tag success">Active</span>{% else %}<span class="label-tag">Deactivated</span>{% endif %}</td>
           <td class="num">{{ u.attempts }}</td>
           <td class="num">{{ (u.average|int ~ '%') if u.average is not none else '—' }}</td>
           <td class="small muted">{{ u.last_login or 'Never' }}</td>
           <td class="actions-cell">
+            <a class="btn btn-sm" href="{{ url_for('mentor_student_report', username=u.username) }}">Report</a>
             {% if u.active %}<a class="btn btn-sm" href="{{ url_for('practice_room', username=u.username) }}">Room</a>{% endif %}
             <form method="post" action="{{ url_for('reset_student_password', username=u.username) }}" onsubmit="return confirm('Generate a new temporary password for {{ u.full_name }}?');"><button class="btn btn-sm">Reset password</button></form>
             <form method="post" action="{{ url_for('toggle_student', username=u.username) }}"><button class="btn btn-sm {{ 'btn-danger' if u.active }}">{{ 'Deactivate' if u.active else 'Reactivate' }}</button></form>
@@ -45,15 +58,37 @@
         </div>
       </div>
     </div>
+    <div class="panel" id="batches">
+      <div class="panel-header"><h2>Batches</h2><span class="muted small">{{ batches|length }}</span></div>
+      {% if batches %}
+      <ul class="list">
+        {% for b in batches %}
+        <li class="list-row">
+          <span>{{ icon('layers', 'i-sm') }} <b>{{ b.name }}</b> <span class="muted small">{{ b.members }} student{{ 's' if b.members != 1 }}</span></span>
+          <form method="post" action="{{ url_for('delete_batch', bid=b.id) }}" onsubmit="return confirm('Delete this batch? Its students and assessments become unassigned.');"><button class="btn btn-sm btn-danger" title="Delete batch">{{ icon('trash', 'i-sm') }}<span class="sr-only">Delete</span></button></form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <form method="post" action="{{ url_for('create_batch') }}" class="panel-body inline-add">
+        <label for="batchName" class="sr-only">New batch name</label>
+        <input id="batchName" name="name" required maxlength="60" placeholder="e.g. Batch A – Morning">
+        <button class="btn">{{ icon('plus', 'i-sm') }}Add</button>
+      </form>
+    </div>
     <div class="panel">
       <div class="panel-header"><h2>Add a student</h2></div>
-      <form method="post" class="panel-body" style="padding-top:0">
+      <form method="post" class="panel-body" id="addStudent" style="padding-top:0">
         <label for="full_name">Full name</label>
         <input id="full_name" name="full_name" required>
         <label for="username">Username</label>
         <input id="username" name="username" required pattern="[a-z0-9][a-z0-9_.]{2,19}">
-        <label for="email">Email <span class="label-hint">(optional)</span></label>
+        <label for="email">Email <span class="label-hint">(optional — login details are emailed)</span></label>
         <input id="email" name="email" type="email">
+        {% if batches %}
+        <label for="new_batch">Batch</label>
+        <select id="new_batch" name="batch_id"><option value="">No batch</option>{% for b in batches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select>
+        {% endif %}
         <div class="form-hint">A temporary password is generated and shown once after the account is created.</div>
         <div class="form-actions"><button class="btn btn-primary">Create account</button></div>
       </form>

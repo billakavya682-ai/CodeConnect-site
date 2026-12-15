@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, avatar %}
+{% block title %}Similarity · {{ a.title }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="breadcrumb"><a href="{{ url_for('mentor') }}">Overview</a><span>/</span><span>Similarity check</span></div>
+    <h1>Similarity check: {{ a.title }}</h1>
+    <p>Each student's best submission is compared with every other student's. Comments and spacing are ignored.</p>
+  </div>
+</div>
+<div class="grid cols-3">
+  <div class="panel metric"><div class="metric-label">{{ icon('users', 'i-sm') }}Students compared</div><div class="metric-value">{{ checked }}</div></div>
+  <div class="panel metric"><div class="metric-label">{{ icon('shield', 'i-sm') }}Pairs at 90% or more</div><div class="metric-value">{{ pairs|selectattr('score', 'ge', 90)|list|length }}</div></div>
+  <div class="panel metric"><div class="metric-label">{{ icon('alert', 'i-sm') }}Pairs at 75–89%</div><div class="metric-value">{{ pairs|selectattr('score', 'ge', 75)|selectattr('score', 'lt', 90)|list|length }}</div></div>
+</div>
+{% if starter_matches %}
+<div class="alert alert-warning section">{{ icon('alert') }}<span>{{ starter_matches|length }} submission{{ 's' if starter_matches|length != 1 }} closely match the starter code ({{ starter_matches|map('display_name')|join(', ') }}). If the starter code contains the answer, high similarity between students is expected.</span></div>
+{% endif %}
+<div class="panel section">
+  <div class="panel-header"><h2>Similar pairs</h2><span class="muted small">Showing pairs at 50% or more</span></div>
+  {% if pairs %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Student</th><th>Student</th><th style="width:240px">Similarity</th><th>Level</th><th></th></tr></thead>
+    <tbody>
+    {% for p in pairs %}
+      <tr>
+        <td><span class="user-cell">{{ avatar(p.a, 'sm') }}{{ p.a|display_name }}</span></td>
+        <td><span class="user-cell">{{ avatar(p.b, 'sm') }}{{ p.b|display_name }}</span></td>
+        <td><div class="small" style="margin-bottom:4px">{{ p.score }}%</div><div class="meter {{ 'danger' if p.score >= 90 else 'warning' if p.score >= 75 else '' }}"><span style="width:{{ p.score }}%"></span></div></td>
+        <td>{% if p.score >= 90 %}<span class="label-tag danger">Very high</span>{% elif p.score >= 75 %}<span class="label-tag warning">High</span>{% else %}<span class="label-tag">Moderate</span>{% endif %}{% if not p.same_language %} <span class="label-tag">Different languages</span>{% endif %}</td>
+        <td class="actions-cell"><a class="btn btn-sm" href="{{ url_for('result', rid=p.ra) }}">View A</a><a class="btn btn-sm" href="{{ url_for('result', rid=p.rb) }}">View B</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty-state">{{ icon('shield') }}<strong>No similar submissions</strong>{{ 'No two submissions are 50% or more alike.' if checked > 1 else 'At least two students need to submit before submissions can be compared.' }}</div>
+  {% endif %}
+</div>
+{% endblock %}

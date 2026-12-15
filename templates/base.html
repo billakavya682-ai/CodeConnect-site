@@ -19,14 +19,18 @@
     {% if session.get('username') %}
     <nav class="nav" id="nav" aria-label="Main navigation">
       {% if session.get('role') == 'mentor' %}
-        <a href="{{ url_for('mentor') }}" class="{{ 'active' if ep in ('mentor', 'assessment_form') }}">{{ icon('grid') }}Overview</a>
-        <a href="{{ url_for('practice') }}" class="{{ 'active' if ep in ('practice', 'practice_room') }}">{{ icon('monitor') }}Practice rooms</a>
+        <a href="{{ url_for('mentor') }}" class="{{ 'active' if ep in ('mentor', 'assessment_form', 'similarity_report') }}">{{ icon('grid') }}Overview</a>
+        <a href="{{ url_for('practice_live') }}" class="{{ 'active' if ep == 'practice_live' }}">{{ icon('activity') }}Live view</a>
+        <a href="{{ url_for('practice') }}" class="{{ 'active' if ep in ('practice', 'practice_room', 'practice_playback') }}">{{ icon('monitor') }}Rooms</a>
         <a href="{{ url_for('practice_manage') }}" class="{{ 'active' if ep == 'practice_manage' }}">{{ icon('file') }}Questions</a>
-        <a href="{{ url_for('manage_students') }}" class="{{ 'active' if ep == 'manage_students' }}">{{ icon('users') }}Students</a>
+        <a href="{{ url_for('manage_students') }}" class="{{ 'active' if ep in ('manage_students', 'mentor_student_report', 'email_log') }}">{{ icon('users') }}Students</a>
         <a href="{{ url_for('performance') }}" class="{{ 'active' if ep in ('performance', 'result') }}">{{ icon('chart') }}Performance</a>
+        <a href="{{ url_for('leaderboard') }}" class="{{ 'active' if ep == 'leaderboard' }}">{{ icon('target') }}Leaderboard</a>
       {% else %}
         <a href="{{ url_for('dashboard') }}" class="{{ 'active' if ep in ('dashboard', 'editor', 'result') }}">{{ icon('grid') }}Dashboard</a>
-        <a href="{{ url_for('practice') }}" class="{{ 'active' if ep in ('practice', 'practice_room') }}">{{ icon('monitor') }}Practice room</a>
+        <a href="{{ url_for('practice') }}" class="{{ 'active' if ep in ('practice', 'practice_room', 'practice_playback') }}">{{ icon('monitor') }}Practice room</a>
+        <a href="{{ url_for('leaderboard') }}" class="{{ 'active' if ep == 'leaderboard' }}">{{ icon('target') }}Leaderboard</a>
+        <a href="{{ url_for('my_report') }}" class="{{ 'active' if ep == 'my_report' }}">{{ icon('file') }}My report</a>
       {% endif %}
     </nav>
     {% endif %}

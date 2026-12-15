@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, score_tag, meter_class %}
+{% block title %}Report · {{ student.full_name }}{% endblock %}
+{% block body_class %}report-page{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    {% if session.get('role') == 'mentor' %}<div class="breadcrumb no-print"><a href="{{ url_for('manage_students') }}">Students</a><span>/</span><span>Report</span></div>{% endif %}
+    <h1>Progress report: {{ student.full_name }}</h1>
+    <p>@{{ student.username }}{% if student.batch_id %} · {{ batch_names.get(student.batch_id, '') }}{% endif %} · Generated {{ generated }}</p>
+  </div>
+  <div class="actions no-print">
+    <button type="button" class="btn btn-primary" onclick="window.print()">{{ icon('printer', 'i-sm') }}Print / Save as PDF</button>
+  </div>
+</div>
+
+<div class="grid cols-4">
+  <div class="panel metric"><div class="metric-label">{{ icon('flask', 'i-sm') }}Solved</div><div class="metric-value">{{ summary.solved }} <span class="muted" style="font-size:16px">/ {{ summary.assigned }}</span></div></div>
+  <div class="panel metric"><div class="metric-label">{{ icon('target', 'i-sm') }}Average best score</div><div class="metric-value">{{ (summary.average ~ '%') if summary.average is not none else '—' }}</div></div>
+  <div class="panel metric"><div class="metric-label">{{ icon('file', 'i-sm') }}Submissions</div><div class="metric-value">{{ summary.submissions }}</div></div>
+  <div class="panel metric"><div class="metric-label">{{ icon('terminal', 'i-sm') }}Practice runs</div><div class="metric-value">{{ summary.runs }}</div></div>
+</div>
+
+<div class="panel section">
+  <div class="panel-header"><h2>Assessments</h2><span class="muted small">{{ summary.attempted }} of {{ summary.assigned }} attempted</span></div>
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Assessment</th><th class="num">Attempts</th><th style="width:200px">Best score</th><th>Language</th><th>Last submitted</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td class="cell-title">{% if r.rid %}<a href="{{ url_for('result', rid=r.rid) }}">{{ r.title }}</a>{% else %}{{ r.title }}{% endif %}</td>
+        <td class="num">{{ r.attempts }}</td>
+        <td>{% if r.best is not none %}<div class="small" style="margin-bottom:4px">{{ r.best }}%</div><div class="meter {{ meter_class(r.best) }}"><span style="width:{{ r.best }}%"></span></div>{% else %}<span class="muted small">Not attempted</span>{% endif %}</td>
+        <td class="small">{{ r.language or '—' }}</td>
+        <td class="small muted">{{ r.last or '—' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty-state">{{ icon('flask') }}<strong>No assessments assigned</strong></div>
+  {% endif %}
+</div>
+
+<div class="panel section">
+  <div class="panel-header"><h2>Badges</h2><span class="muted small">{{ earned|length }} of {{ badges|length }} earned</span></div>
+  <div class="badge-grid">
+    {% for key, name, desc, ic in badges %}
+    <div class="badge-card {{ 'earned' if key in earned else 'locked' }}"><span class="badge-icon">{{ icon(ic) }}</span><div><b>{{ name }}</b><div class="tiny muted">{{ desc }}</div></div></div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="panel section">
+  <div class="panel-header"><h2>Practice activity</h2></div>
+  <div class="panel-body">
+    <dl class="facts">
+      <div><dt>Practice runs</dt><dd>{{ summary.runs }}</dd></div>
+      <div><dt>Messages sent</dt><dd>{{ summary.messages }}</dd></div>
+      <div><dt>Account created</dt><dd>{{ (student.created or '').split(' ')[0] or '—' }}</dd></div>
+      <div><dt>Last sign-in</dt><dd>{{ student.last_login or 'Never' }}</dd></div>
+    </dl>
+  </div>
+</div>
+{% endblock %}
