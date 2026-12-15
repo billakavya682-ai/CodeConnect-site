@@ -97,6 +97,11 @@ def not_found(e):
                            message='The page you are looking for does not exist or was moved.'), 404
 
 
+@app.get('/favicon.ico')
+def favicon():
+    return redirect(url_for('static', filename='favicon.svg'), 301)
+
+
 @app.get('/healthz')
 def healthz():
     try:

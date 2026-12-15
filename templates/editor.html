@@ -72,6 +72,7 @@
   async function run(check) {
     var btn = document.getElementById(check ? 'checkBtn' : 'runBtn');
     if (btn.disabled) return;
+    if (!ed.get().trim()) { out.innerHTML = '<span class="meta">Write some Python code first, then run it.</span>'; return; }
     btn.disabled = true;
     out.innerHTML = '<span class="meta">Running…</span>';
     if (check) document.getElementById('input').value = document.getElementById('sampleIn').textContent;

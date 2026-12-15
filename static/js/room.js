@@ -223,6 +223,10 @@
   async function runCode() {
     const btn = $('#runBtn');
     if (btn.disabled) return;
+    if (!editor.get().trim()) {
+      output.innerHTML = '<span class="meta">Write some Python code first, then run it.</span>';
+      return;
+    }
     btn.disabled = true;
     output.innerHTML = '<span class="meta">Running…</span>';
     try {
