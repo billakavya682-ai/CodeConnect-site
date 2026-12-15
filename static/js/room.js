@@ -281,6 +281,20 @@
   }
 
   // ------------------------------------------------------------ assigned questions
+  const examplePicker = $('#examplePicker');
+  examplePicker?.addEventListener('change', () => {
+    const option = examplePicker.options[examplePicker.selectedIndex];
+    if (!option.value) return;
+    const code = option.dataset.code || '';
+    const current = editor.get().trim();
+    if (!current || current === code.trim() || confirm('Replace the current code with the "' + option.textContent + '" example?')) {
+      editor.set(code);
+      $('#practiceInput').value = option.dataset.input || '';
+      scheduleSend(100);
+    }
+    examplePicker.value = '';
+  });
+
   const picker = $('#questionPicker');
   picker?.addEventListener('change', () => {
     const option = picker.options[picker.selectedIndex];

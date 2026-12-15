@@ -41,18 +41,29 @@
 <div class="layout-main">
   <div class="panel">
     <div class="panel-body">
-      {% if questions %}
-      <label for="questionPicker" style="margin-top:0">Assigned questions</label>
-      <select id="questionPicker">
-        <option value="">Select a question…</option>
-        {% for q in questions %}<option value="{{ q.id }}" data-title="{{ q.title }}" data-description="{{ q.description }}" data-code="{{ q.starter }}" data-input="{{ q.sample_input }}" data-expected="{{ q.expected }}">{{ q.title }}</option>{% endfor %}
-      </select>
+      <div class="form-row picker-row">
+        {% if questions %}
+        <div>
+          <label for="questionPicker" style="margin-top:0">Practice question</label>
+          <select id="questionPicker">
+            <option value="">Select a question…</option>
+            {% for q in questions %}<option value="{{ q.id }}" data-title="{{ q.title }}" data-description="{{ q.description }}" data-code="{{ q.starter }}" data-input="{{ q.sample_input }}" data-expected="{{ q.expected }}">{{ loop.index }}. {{ q.title }}</option>{% endfor %}
+          </select>
+        </div>
+        {% endif %}
+        <div>
+          <label for="examplePicker" style="margin-top:0">Code examples</label>
+          <select id="examplePicker">
+            <option value="">Load an example…</option>
+            {% for title, code, stdin in examples %}<option value="{{ loop.index }}" data-code="{{ code }}" data-input="{{ stdin }}">{{ title }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
       <div class="question" id="questionCard" hidden style="margin-top:12px">
         <h3 id="qTitle"></h3><div id="qDesc" style="white-space:pre-wrap"></div>
-        <div class="question-meta"><span class="label-tag">Input: <span class="mono" id="qIn"></span></span><span class="label-tag">Expected: <span class="mono" id="qExp"></span></span></div>
+        <div class="question-meta"><span class="label-tag">Sample input: <span class="mono" id="qIn"></span></span><span class="label-tag">Expected output: <span class="mono" id="qExp" style="white-space:pre"></span></span></div>
       </div>
       <div style="height:16px"></div>
-      {% endif %}
 
       <div class="editor">
         <div class="editor-toolbar">

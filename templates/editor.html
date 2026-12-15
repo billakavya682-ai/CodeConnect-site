@@ -39,7 +39,8 @@
     <div class="panel">
       <div class="panel-header"><h2>Problem</h2></div>
       <div class="panel-body">
-        <p style="white-space:pre-wrap">{{ a.description }}</p>
+        {% set d, t, body = a.description|task_meta %}{% if d %}<div class="question-meta" style="margin:0 0 8px"><span class="label-tag {{ {'Easy':'success','Medium':'warning','Hard':'danger'}.get(d,'') }}">{{ d }}</span><span class="label-tag">{{ t }}</span></div>{% endif %}
+        <p style="white-space:pre-wrap">{{ body }}</p>
         <div class="label">Sample input</div>
         <pre class="block" id="sampleIn">{{ (sample_case[0] if sample_case else a.sample_input) or '' }}</pre>
         <div class="label">Sample output</div>

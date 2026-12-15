@@ -48,7 +48,7 @@
     <tbody>
     {% for a in assessments %}
       <tr>
-        <td><div class="cell-title">{{ a.title }}</div><div class="cell-sub">{{ a.description|truncate(90) }}</div></td>
+        <td>{% set d, t, body = a.description|task_meta %}<div class="cell-title">{{ a.title }}{% if d %} <span class="label-tag {{ {'Easy':'success','Medium':'warning','Hard':'danger'}.get(d,'') }}">{{ d }}</span> <span class="label-tag">{{ t }}</span>{% endif %}</div><div class="cell-sub">{{ body|truncate(90) }}</div></td>
         <td><span class="label-tag {{ 'success' if a.status == 'Published' else '' }}">{{ a.status }}</span></td>
         <td class="num">{{ a.attempts }}</td>
         <td class="num">{{ (a.avg_score|int ~ '%') if a.avg_score is not none else '—' }}</td>

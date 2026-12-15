@@ -29,7 +29,7 @@
     <tbody>
     {% for a in assessments %}{% set b = best.get(a.id) %}
       <tr>
-        <td><div class="cell-title">{{ a.title }}</div><div class="cell-sub">{{ a.description|truncate(110) }}</div></td>
+        <td>{% set d, t, body = a.description|task_meta %}<div class="cell-title">{{ a.title }}{% if d %} <span class="label-tag {{ {'Easy':'success','Medium':'warning','Hard':'danger'}.get(d,'') }}">{{ d }}</span> <span class="label-tag">{{ t }}</span>{% endif %}</div><div class="cell-sub">{{ body|truncate(110) }}</div></td>
         <td>{% if b is not none %}<div class="small" style="margin-bottom:4px">{{ b }}%</div><div class="meter {{ meter_class(b) }}"><span style="width:{{ b }}%"></span></div>{% else %}<span class="muted small">Not attempted</span>{% endif %}</td>
         <td>{% if b == 100 %}<span class="label-tag success">Solved</span>{% elif b is not none %}<span class="label-tag warning">In progress</span>{% else %}<span class="label-tag">Not started</span>{% endif %}</td>
         <td class="actions-cell"><a class="btn btn-sm {{ 'btn-primary' if b is none }}" href="{{ url_for('editor', aid=a.id) }}">{{ 'Retry' if b is not none else 'Start' }}</a></td>

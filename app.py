@@ -39,6 +39,8 @@ socketio = SocketIO(app, async_mode=os.environ.get('SOCKETIO_ASYNC_MODE', 'threa
 DB = os.environ.get('CODECONNECT_DB', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'codeconnect.db'))
 # Initial accounts created on first start (an empty users table).
 INITIAL_MENTOR = ('mentor', 'Course Mentor', os.environ.get('CODECONNECT_MENTOR_PASSWORD', 'mentor123'))
+from content import ASSESSMENTS, PRACTICE_QUESTIONS, CODE_EXAMPLES, WELCOME_CODE  # noqa: E402
+CONTENT_VERSION = '2'
 SEED_STUDENTS = (('kavya', 'Kavya Reddy'), ('priyanka', 'Priyanka Sharma'), ('maleha', 'Maleha Khan'),
                  ('saniya', 'Saniya Patel'), ('vinay', 'Vinay Kumar'))
 SEED_DEMO_STUDENTS = os.environ.get('SEED_DEMO_STUDENTS', '0' if APP_ENV == 'production' else '1') == '1'
@@ -131,6 +133,17 @@ def display_name(username):
     return user['full_name'] if user and user['full_name'] else (username or '').title()
 
 
+@app.template_filter('task_meta')
+def task_meta(description):
+    """Split 'Difficulty: X · Topic: Y' header from a description -> (difficulty, topic, body)."""
+    text = description or ''
+    first, _, rest = text.partition('\n')
+    m = re.match(r'^Difficulty:\s*(\w+)\s*·\s*Topic:\s*(.+)$', first.strip())
+    if not m:
+        return '', '', text
+    return m.group(1), m.group(2).strip(), rest.strip()
+
+
 @app.template_filter('avatar_class')
 def avatar_class(username):
     user = user_map().get(username)
@@ -200,12 +213,27 @@ def init():
                               (username, name, None, generate_password_hash(STUDENT_PASSWORD), 'student', now()))
         c.execute('INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)', ('join_code', new_join_code()))
         for row in c.execute("SELECT username FROM users WHERE role='student'").fetchall():
-            c.execute('INSERT OR IGNORE INTO practice_rooms(username,code,updated_by,updated,mentor_note) VALUES(?,?,?,?,?)', (row['username'], '', '', now(), ''))
-        if c.execute('SELECT COUNT(*) FROM assessments').fetchone()[0] == 0:
+            c.execute('INSERT OR IGNORE INTO practice_rooms(username,code,updated_by,updated,mentor_note) VALUES(?,?,?,?,?)', (row['username'], WELCOME_CODE, '', now(), ''))
+        seed_content(c)
+
+
+def seed_content(c):
+    """Add the built-in course content once per database (runs again only when CONTENT_VERSION changes)."""
+    done = c.execute("SELECT value FROM settings WHERE key='content_version'").fetchone()
+    if done and done['value'] == CONTENT_VERSION:
+        return
+    have = {r['title'] for r in c.execute('SELECT title FROM assessments')}
+    for a in ASSESSMENTS:
+        if a['title'] not in have:
             c.execute('INSERT INTO assessments(title,description,starter,sample_input,expected,cases,status,created) VALUES(?,?,?,?,?,?,?,?)',
-                      ('Find the Largest Number', 'Write a Python program to print the largest number from the input list.',
-                       'numbers = list(map(int, input().split()))\nprint(max(numbers))', '10 25 7 42 18', '42',
-                       '10 25 7 42 18 | 42\n5 12 8 3 | 12\n1 9 4 6 | 9', 'Published', now()))
+                      (a['title'], a['description'], a['starter'], a['sample_input'], a['expected'], a['cases'], 'Published', now()))
+    have = {r['title'] for r in c.execute('SELECT title FROM practice_questions')}
+    for q in PRACTICE_QUESTIONS:
+        if q['title'] not in have:
+            c.execute('INSERT INTO practice_questions(title,description,starter,sample_input,expected,assigned_to,created_by,created) VALUES(?,?,?,?,?,?,?,?)',
+                      (q['title'], q['description'], q['starter'], q['sample_input'], q['expected'], 'all', INITIAL_MENTOR[0], now()))
+    c.execute("UPDATE practice_rooms SET code=? WHERE code='' AND COALESCE(updated_by,'')=''", (WELCOME_CODE,))
+    c.execute('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)', ('content_version', CONTENT_VERSION))
 
 
 def new_join_code():
@@ -410,7 +438,7 @@ def logout():
 def dashboard():
     me = session['username']
     with conn() as c:
-        a = c.execute("SELECT * FROM assessments WHERE status='Published' ORDER BY id DESC").fetchall()
+        a = c.execute("SELECT * FROM assessments WHERE status='Published' ORDER BY id").fetchall()
         s = c.execute('SELECT s.*,a.title FROM submissions s LEFT JOIN assessments a ON a.id=s.aid WHERE username=? ORDER BY s.id DESC', (me,)).fetchall()
         best = {r['aid']: r['best'] for r in c.execute('SELECT aid, MAX(score) best FROM submissions WHERE username=? GROUP BY aid', (me,))}
         room = c.execute('SELECT * FROM practice_rooms WHERE username=?', (me,)).fetchone()
@@ -627,7 +655,7 @@ def signup():
                     c.execute('INSERT INTO users(username,full_name,email,password_hash,role,created) VALUES(?,?,?,?,?,?)',
                               (username, full_name, email, generate_password_hash(password), 'student', now()))
                     c.execute('INSERT OR IGNORE INTO practice_rooms(username,code,updated_by,updated,mentor_note) VALUES(?,?,?,?,?)',
-                              (username, '', '', now(), ''))
+                              (username, WELCOME_CODE, '', now(), ''))
                     user = c.execute('SELECT * FROM users WHERE username=?', (username,)).fetchone()
             if not error:
                 g.pop('user_map', None)
@@ -704,7 +732,7 @@ def manage_students():
                 c.execute('INSERT INTO users(username,full_name,email,password_hash,role,created) VALUES(?,?,?,?,?,?)',
                           (username, full_name, email or None, generate_password_hash(temp), 'student', now()))
                 c.execute('INSERT OR IGNORE INTO practice_rooms(username,code,updated_by,updated,mentor_note) VALUES(?,?,?,?,?)',
-                          (username, '', '', now(), ''))
+                          (username, WELCOME_CODE, '', now(), ''))
             log(f'created a student account for {username}')
             flash(f'Account created for {full_name}. Username: {username} · Temporary password: {temp}', 'success')
         return redirect(url_for('manage_students'))
@@ -759,7 +787,7 @@ def practice():
     with conn() as c:
         for student in students():
             c.execute('INSERT OR IGNORE INTO practice_rooms(username,code,updated_by,updated,mentor_note) VALUES(?,?,?,?,?)',
-                      (student, '', '', now(), ''))
+                      (student, WELCOME_CODE, '', now(), ''))
         rooms = c.execute(
             'SELECT r.*, (SELECT COUNT(*) FROM messages m WHERE m.room=r.username) message_count, '
             '(SELECT COUNT(*) FROM practice_runs p WHERE p.username=r.username) run_count '
@@ -779,12 +807,13 @@ def practice_room(username):
     if not is_mentor and session['username'] != username:
         abort(403)
     with conn() as c:
-        c.execute('INSERT OR IGNORE INTO practice_rooms(username,code,updated_by,updated,mentor_note) VALUES(?,?,?,?,?)', (username, '', '', now(), ''))
+        c.execute('INSERT OR IGNORE INTO practice_rooms(username,code,updated_by,updated,mentor_note) VALUES(?,?,?,?,?)', (username, WELCOME_CODE, '', now(), ''))
         room = c.execute('SELECT * FROM practice_rooms WHERE username=?', (username,)).fetchone()
         msgs = c.execute('SELECT * FROM messages WHERE room=? ORDER BY id DESC LIMIT 100', (username,)).fetchall()
-        questions = c.execute("SELECT * FROM practice_questions WHERE assigned_to IN (?, 'all') ORDER BY id DESC", (username,)).fetchall()
+        questions = c.execute("SELECT * FROM practice_questions WHERE assigned_to IN (?, 'all') ORDER BY id", (username,)).fetchall()
         runs = c.execute('SELECT * FROM practice_runs WHERE username=? ORDER BY id DESC LIMIT 8', (username,)).fetchall()
-    return render_template('practice.html', room=room, messages=list(reversed(msgs)), questions=questions, runs=runs, is_mentor=is_mentor)
+    return render_template('practice.html', room=room, messages=list(reversed(msgs)), questions=questions, runs=runs, is_mentor=is_mentor,
+                           examples=CODE_EXAMPLES)
 
 
 @app.route('/practice/<username>/save', methods=['POST'])
@@ -936,7 +965,7 @@ def practice_manage():
             flash('Practice question assigned successfully.', 'success')
             return redirect(url_for('practice_manage'))
     with conn() as c:
-        qs = c.execute('SELECT * FROM practice_questions ORDER BY id DESC').fetchall()
+        qs = c.execute('SELECT * FROM practice_questions ORDER BY id').fetchall()
     return render_template('practice_manage.html', questions=qs)
 
 

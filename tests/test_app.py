@@ -40,6 +40,40 @@ class CodeConnectTests(unittest.TestCase):
     def sock(self, client):
         return codeconnect.socketio.test_client(codeconnect.app, flask_test_client=client)
 
+    # ---------------------------------------------------------------- built-in content
+    def test_builtin_assessments_have_correct_test_cases(self):
+        from content import ASSESSMENTS
+        for a in ASSESSMENTS:
+            parsed = codeconnect.cases(a['cases'])
+            self.assertGreaterEqual(len(parsed), 4, a['title'])
+            for inp, expected in [(a['sample_input'], a['expected'])] + parsed:
+                ok, out, err = codeconnect.run(a['solution'], inp)
+                self.assertTrue(ok and codeconnect.outputs_match(out, expected), f"{a['title']}: {inp!r} -> {out!r} {err}")
+            # the starter code must not already solve the problem
+            ok, out, _ = codeconnect.run(a['starter'], a['sample_input'])
+            self.assertFalse(ok and codeconnect.outputs_match(out, a['expected']), a['title'])
+
+    def test_builtin_practice_questions_and_examples_run(self):
+        from content import PRACTICE_QUESTIONS, CODE_EXAMPLES, WELCOME_CODE
+        for q in PRACTICE_QUESTIONS:
+            ok, out, err = codeconnect.run(q['solution'], q['sample_input'])
+            self.assertTrue(ok and codeconnect.outputs_match(out, q['expected']), f"{q['title']}: {out!r} {err}")
+            ok, _, err = codeconnect.run(q['starter'], q['sample_input'])
+            self.assertTrue(ok, f"starter for {q['title']} should run without errors: {err}")
+        for title, code, stdin in CODE_EXAMPLES + [('welcome', WELCOME_CODE, '')]:
+            ok, out, err = codeconnect.run(code, stdin)
+            self.assertTrue(ok and out.strip(), f'{title}: {err}')
+
+    def test_content_is_seeded(self):
+        with codeconnect.conn() as c:
+            self.assertGreaterEqual(c.execute('SELECT COUNT(*) FROM assessments').fetchone()[0], 12)
+            self.assertGreaterEqual(c.execute('SELECT COUNT(*) FROM practice_questions').fetchone()[0], 12)
+        student = self.login('maleha')
+        page = student.get('/practice/maleha').data
+        self.assertIn(b'Code examples', page)
+        self.assertIn(b'Fibonacci Series', page)
+        self.assertIn(b'Prime Number Check', student.get('/dashboard').data)
+
     # ---------------------------------------------------------------- accounts
     def test_signup_with_join_code(self):
         client = codeconnect.app.test_client()
