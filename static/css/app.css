@@ -516,3 +516,6 @@ tr.row-highlight td { background: var(--primary-subtle); }
   .badge-card.locked { display: none; }
   a { color: inherit; text-decoration: none; }
 }
+
+/* Elements with the hidden attribute stay hidden even when a class sets display. */
+[hidden] { display: none !important; }
