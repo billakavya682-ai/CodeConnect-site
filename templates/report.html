@@ -14,6 +14,7 @@
   </div>
 </div>
 
+<div data-live="report">
 <div class="grid cols-4">
   <div class="panel metric"><div class="metric-label">{{ icon('flask', 'i-sm') }}Solved</div><div class="metric-value">{{ summary.solved }} <span class="muted" style="font-size:16px">/ {{ summary.assigned }}</span></div></div>
   <div class="panel metric"><div class="metric-label">{{ icon('target', 'i-sm') }}Average best score</div><div class="metric-value">{{ (summary.average ~ '%') if summary.average is not none else '—' }}</div></div>
@@ -62,5 +63,6 @@
       <div><dt>Last sign-in</dt><dd>{{ student.last_login or 'Never' }}</dd></div>
     </dl>
   </div>
+</div>
 </div>
 {% endblock %}

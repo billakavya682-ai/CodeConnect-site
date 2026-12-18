@@ -17,14 +17,14 @@
 </div>
 {% endif %}
 
-<div class="grid cols-4">
+<div class="grid cols-4" data-live="metrics">
   <div class="panel metric"><div class="metric-label">{{ icon('flask', 'i-sm') }}Assessments</div><div class="metric-value">{{ assessments|length }}</div></div>
   <div class="panel metric"><div class="metric-label">{{ icon('inbox', 'i-sm') }}Submissions</div><div class="metric-value">{{ total_submissions }}</div></div>
   <div class="panel metric"><div class="metric-label">{{ icon('target', 'i-sm') }}Average score</div><div class="metric-value">{{ average }}%</div></div>
   <div class="panel metric"><div class="metric-label">{{ icon('users', 'i-sm') }}Students online</div><div class="metric-value"><span id="onlineCount">{{ online|length }}</span> <span class="muted" style="font-size:16px">/ {{ students|length }}</span></div></div>
 </div>
 
-<div class="panel section">
+<div class="panel section" data-live="students">
   <div class="panel-header"><h2>Students</h2><a class="small" href="{{ url_for('performance') }}">Performance report</a></div>
   <div class="table-wrap"><table>
     <thead><tr><th>Student</th><th>Status</th><th></th></tr></thead>
@@ -40,7 +40,7 @@
   </table></div>
 </div>
 
-<div class="panel section">
+<div class="panel section" data-live="assessments">
   <div class="panel-header"><h2>Assessments</h2><span class="muted small">{{ assessments|length }} total</span></div>
   {% if assessments %}
   <div class="table-wrap"><table>
@@ -67,7 +67,7 @@
   {% endif %}
 </div>
 
-<div class="layout-wide section">
+<div class="layout-wide section" data-live="recent">
   <div class="panel">
     <div class="panel-header"><h2>Recent submissions</h2><a class="small" href="{{ url_for('performance') }}">View all</a></div>
     {% if submissions %}

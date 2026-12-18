@@ -19,7 +19,7 @@
   </div>
 </div>
 
-<div class="layout-wide">
+<div class="layout-wide" data-live="ranking">
   <div class="panel">
     <div class="panel-header"><h2>Student ranking</h2><span class="muted small">Ordered by average score</span></div>
     {% if rows %}
@@ -70,6 +70,7 @@
 
 <div class="panel section">
   <div class="panel-header"><h2>All submissions</h2><input id="filter" type="search" placeholder="Filter by student or assessment" style="max-width:280px"></div>
+  <div data-live="submissions">
   {% if subs %}
   <div class="table-wrap"><table id="subsTable">
     <thead><tr><th>Student</th><th>Assessment</th><th>Score</th><th class="num">Tests passed</th><th>Submitted</th><th></th></tr></thead>
@@ -89,13 +90,17 @@
   {% else %}
   <div class="empty-state">{{ icon('inbox') }}<strong>No submissions yet</strong></div>
   {% endif %}
+  </div>
 </div>
 {% endblock %}
 {% block scripts %}
 <script>
-document.getElementById('filter').addEventListener('input', function (e) {
-  var q = e.target.value.toLowerCase();
+var filterBox = document.getElementById('filter');
+function applyFilter() {
+  var q = filterBox.value.toLowerCase();
   document.querySelectorAll('#subsTable tbody tr').forEach(function (tr) { tr.hidden = q && tr.textContent.toLowerCase().indexOf(q) < 0; });
-});
+}
+filterBox.addEventListener('input', applyFilter);
+document.addEventListener('cc:live-refreshed', applyFilter);  // keep the filter after new submissions arrive
 </script>
 {% endblock %}

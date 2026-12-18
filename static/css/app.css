@@ -519,3 +519,11 @@ tr.row-highlight td { background: var(--primary-subtle); }
 
 /* Elements with the hidden attribute stay hidden even when a class sets display. */
 [hidden] { display: none !important; }
+
+/* Live data refresh on mentor pages */
+.live-updated { animation: live-flash 2s ease-out; }
+@keyframes live-flash {
+  0% { box-shadow: 0 0 0 2px var(--primary, #4f46e5); }
+  100% { box-shadow: 0 0 0 2px transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .live-updated { animation: none; } }

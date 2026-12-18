@@ -9,6 +9,7 @@
     <p>Each student's best submission is compared with every other student's. Comments and spacing are ignored.</p>
   </div>
 </div>
+<div data-live="similarity">
 <div class="grid cols-3">
   <div class="panel metric"><div class="metric-label">{{ icon('users', 'i-sm') }}Students compared</div><div class="metric-value">{{ checked }}</div></div>
   <div class="panel metric"><div class="metric-label">{{ icon('shield', 'i-sm') }}Pairs at 90% or more</div><div class="metric-value">{{ pairs|selectattr('score', 'ge', 90)|list|length }}</div></div>
@@ -37,5 +38,6 @@
   {% else %}
   <div class="empty-state">{{ icon('shield') }}<strong>No similar submissions</strong>{{ 'No two submissions are 50% or more alike.' if checked > 1 else 'At least two students need to submit before submissions can be compared.' }}</div>
   {% endif %}
+</div>
 </div>
 {% endblock %}

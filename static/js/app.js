@@ -201,6 +201,43 @@
       else if (e.kind === 'submission') CC.toast('New submission', e.text, 'success');
       else if (CC.room !== e.username) CC.toast('New message', e.text, 'info', href);
     });
+    // Live data: sections marked data-live="name" are reloaded from the server when a student submits
+    // or signs up, so mentor pages stay current without a manual refresh.
+    CC.liveRefresh = (() => {
+      let timer = null, busy = false, again = false;
+      const swap = async () => {
+        if (busy) { again = true; return; }
+        busy = true;
+        try {
+          const res = await fetch(location.href, { credentials: 'same-origin', cache: 'no-store' });
+          if (!res.ok || res.redirected) return;
+          const fresh = new DOMParser().parseFromString(await res.text(), 'text/html');
+          let changed = false;
+          $$('[data-live]').forEach((el) => {
+            const next = fresh.querySelector('[data-live="' + el.dataset.live + '"]');
+            if (!next || next.innerHTML === el.innerHTML) return;
+            if (el.contains(document.activeElement) && document.activeElement !== document.body) { again = true; return; }
+            next.classList.add('live-updated');
+            el.replaceWith(next);
+            setTimeout(() => next.classList.remove('live-updated'), 2000);
+            changed = true;
+          });
+          if (changed) document.dispatchEvent(new CustomEvent('cc:live-refreshed'));
+        } catch (err) { /* network hiccup: the next event or reconnect will retry */ }
+        finally {
+          busy = false;
+          if (again) { again = false; timer = setTimeout(swap, 1500); }
+        }
+      };
+      return () => { clearTimeout(timer); timer = setTimeout(swap, 300); };
+    })();
+    let connectedOnce = false;
+    socket.on('connect', () => {
+      if (connectedOnce && $('[data-live]')) CC.liveRefresh();  // catch up on anything missed while offline
+      connectedOnce = true;
+    });
+    socket.on('live_refresh', () => { if ($('[data-live]')) CC.liveRefresh(); });
+
     socket.on('student_event', (e) => CC.toast('Update', e.text, 'info'));
     socket.on('help_update', (e) => {
       const card = document.querySelector('[data-room-card="' + e.username + '"]');

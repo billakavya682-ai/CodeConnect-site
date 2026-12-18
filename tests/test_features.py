@@ -169,6 +169,42 @@ class FeatureTests(unittest.TestCase):
         self.assertIn(b'saniya@example.com', mentor.get('/emails').data)
         self.assertEqual(client.get('/emails').status_code, 302)
 
+    # ---------------------------------------------------------------- live mentor pages
+    def test_submission_refreshes_mentor_pages_live(self):
+        aid = self.make_assessment('Live refresh check')
+        mentor = self.login('mentor', 'mentor123')
+        msock = codeconnect.socketio.test_client(codeconnect.app, flask_test_client=mentor)
+        msock.get_received()
+        pages = ['/mentor', '/performance', '/leaderboard', f'/assessment/{aid}/similarity',
+                 '/students', '/students/kavya/report']
+        for page in pages:  # every mentor page marks the sections that update live
+            r = mentor.get(page)
+            self.assertEqual(r.status_code, 200, page)
+            self.assertIn(b'data-live=', r.data, page)
+            self.assertEqual(r.headers.get('Cache-Control'), 'no-store', page)
+        before = mentor.get('/performance').data.count(b'Live refresh check')
+        student = self.login('kavya')
+        student.get(f'/assessment/{aid}')
+        r = student.post(f'/assessment/{aid}/submit', data={'code': 'print(input())', 'language': 'python'})
+        self.assertEqual(r.status_code, 302)
+        events = {e['name']: e['args'][0] for e in msock.get_received()}
+        self.assertIn('mentor_event', events)
+        self.assertEqual(events['live_refresh'], {'reason': 'submission', 'username': 'kavya', 'aid': aid})
+        # the refreshed sections carry the new submission
+        self.assertGreater(mentor.get('/performance').data.count(b'Live refresh check'), before)
+        self.assertIn(b'Live refresh check', mentor.get('/mentor').data)
+        self.assertIn(b'Live refresh check', mentor.get('/students/kavya/report').data)
+        # students never receive the mentor refresh event
+        ssock = codeconnect.socketio.test_client(codeconnect.app, flask_test_client=student)
+        ssock.get_received()
+        self.login('maleha').post(f'/assessment/{aid}/submit', data={'code': 'print(input())', 'language': 'python'})
+        self.assertNotIn('live_refresh', [e['name'] for e in ssock.get_received()])
+        msock.disconnect(); ssock.disconnect()
+
+    def test_signed_out_pages_are_cacheable(self):
+        r = codeconnect.app.test_client().get('/')
+        self.assertNotEqual(r.headers.get('Cache-Control'), 'no-store')
+
 
 if __name__ == '__main__':
     unittest.main()

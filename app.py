@@ -94,6 +94,9 @@ def add_security_headers(response):
     response.headers.setdefault('X-Frame-Options', 'DENY')
     response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
     response.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+    if session.get('username') and response.mimetype == 'text/html':
+        # signed-in pages show live data: never show a stale copy from the browser cache or Back button
+        response.headers['Cache-Control'] = 'no-store'
     if APP_ENV == 'production':
         response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
     return response
@@ -830,6 +833,7 @@ def submit(aid):
             flash(f'New badge earned: {name}', 'success')
     socketio.emit('mentor_event', {'kind': 'submission', 'username': me,
                                    'text': f'{display_name(me)} scored {score}/100 on "{a["title"]}"'}, to='mentors')
+    socketio.emit('live_refresh', {'reason': 'submission', 'username': me, 'aid': aid}, to='mentors')
     return redirect(url_for('result', rid=rid))
 
 
@@ -905,6 +909,7 @@ def signup():
                 log('created an account')
                 socketio.emit('mentor_event', {'kind': 'signup', 'username': username,
                                                'text': f'{full_name} joined as a student'}, to='mentors')
+                socketio.emit('live_refresh', {'reason': 'signup', 'username': username}, to='mentors')
                 notify(username, 'Welcome to CodeConnect', f'Hi {full_name},\n\nYour student account is ready. Username: {username}\n\nSign in at {url_for("index", _external=True)}')
                 flash('Your account has been created.', 'success')
                 return redirect(url_for('dashboard'))
